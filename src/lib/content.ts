@@ -1,0 +1,105 @@
+import { z } from "zod";
+import { pick, type Lang } from "./catalogue";
+import { httpsUrl } from "./admin-schemas";
+import type { ContentKind, IContent } from "../models/Content";
+
+const text = (max: number) => z.string().trim().max(max);
+
+/** Plain text and Markdown only: raw HTML tags are refused so stored content can never carry a script. */
+export const noHtml = (s: string) => !/<\/?[a-z!]/i.test(s);
+const safe = (max: number) => text(max).refine(noHtml, "HTML is not allowed");
+
+const loc = (max: number) => z.object({ en: safe(max).optional(), es: safe(max).optional() }).strict();
+const locOpt = (max: number) => loc(max).optional();
+const locReq = (max: number) => z.object({ en: safe(max).min(1, "Required"), es: safe(max).optional() }).strict();
+
+/** A link inside the site ("/shop/fabrics") or to another site (https only). */
+const link = z.string().trim().max(500).refine((v) => (v.startsWith("/") && !v.startsWith("//")) || /^https:\/\//i.test(v), "Use a path like /shop or an https:// link");
+
+export const kindSchemas = {
+  page: z.object({ title: locReq(150), body: locOpt(30000) }).strict(),
+  post: z
+    .object({
+      title: locReq(150),
+      excerpt: locOpt(400),
+      body: locOpt(50000), // Markdown, no raw HTML
+      coverImage: httpsUrl.nullable().optional(),
+      author: safe(80).optional(),
+      tags: z.array(z.string().trim().toLowerCase().min(1).max(30).refine(noHtml, "HTML is not allowed")).max(10).optional(),
+    })
+    .strict(),
+  faq: z.object({ question: locReq(300), answer: locReq(3000), group: safe(60).optional() }).strict(),
+  banner: z
+    .object({
+      placement: z.enum(["home_hero", "announcement", "promo"]),
+      title: locOpt(150),
+      subtitle: locOpt(300),
+      buttonLabel: locOpt(40),
+      link: link.nullable().optional(),
+      image: httpsUrl.nullable().optional(),
+      mobileImage: httpsUrl.nullable().optional(),
+    })
+    .strict(),
+  gallery: z.object({ image: httpsUrl, caption: locOpt(200), group: safe(60).optional() }).strict(),
+  job: z
+    .object({
+      title: locReq(150),
+      description: locOpt(5000),
+      location: safe(120).optional(),
+      applyEmail: z.string().trim().toLowerCase().pipe(z.email().max(254)).optional(),
+      applyUrl: httpsUrl.optional(),
+      closesAt: z.iso.datetime({ offset: true }).optional(),
+    })
+    .strict()
+    .refine((j) => j.applyEmail || j.applyUrl, { message: "Say how to apply: an email or a link", path: ["applyEmail"] }),
+} as const satisfies Record<ContentKind, z.ZodType>;
+
+const date = z.iso.datetime({ offset: true }).nullable();
+const slug = z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Lowercase letters, numbers and hyphens").max(80);
+
+export const contentCreate = z
+  .object({ key: slug.optional(), data: z.unknown(), active: z.boolean().default(true), sortOrder: z.number().int().min(-10000).max(10000).default(0), startsAt: date.optional(), endsAt: date.optional() })
+  .strict();
+
+export const contentUpdate = z
+  .object({ data: z.unknown(), active: z.boolean(), sortOrder: z.number().int().min(-10000).max(10000), startsAt: date, endsAt: date })
+  .partial()
+  .strict()
+  .refine((b) => Object.keys(b).length > 0, "Send at least one field");
+
+/** Kinds that live at an address (a slug). */
+export const KEYED_KINDS: readonly string[] = ["page", "post"];
+
+export const isKind = (v: string): v is ContentKind => (kindSchemas as Record<string, unknown>)[v] !== undefined;
+
+export function adminContent(c: IContent) {
+  return { id: String(c._id), kind: c.kind, key: c.key ?? null, data: c.data, active: c.active, sortOrder: c.sortOrder, startsAt: c.startsAt?.toISOString() ?? null, endsAt: c.endsAt?.toISOString() ?? null, updatedAt: c.updatedAt.toISOString() };
+}
+
+type L = { en?: string; es?: string } | undefined;
+const p = (v: unknown, lang: Lang) => pick(v as L, lang) || null;
+
+/** What the public site sees: the chosen language only. */
+export function publicContent(c: IContent, lang: Lang) {
+  const d = c.data as Record<string, unknown>;
+  const id = String(c._id);
+  switch (c.kind) {
+    case "page":
+      return { slug: c.key, title: p(d.title, lang), body: p(d.body, lang) };
+    case "post":
+      return { slug: c.key, title: p(d.title, lang), excerpt: p(d.excerpt, lang), body: p(d.body, lang), coverImage: d.coverImage ?? null, author: d.author ?? null, tags: (d.tags as string[] | undefined) ?? [], publishedAt: (c.startsAt ?? c.createdAt).toISOString() };
+    case "faq":
+      return { id, question: p(d.question, lang), answer: p(d.answer, lang), group: d.group ?? null };
+    case "banner":
+      return { id, placement: d.placement, title: p(d.title, lang), subtitle: p(d.subtitle, lang), buttonLabel: p(d.buttonLabel, lang), link: d.link ?? null, image: d.image ?? null, mobileImage: d.mobileImage ?? null };
+    case "gallery":
+      return { id, image: d.image, caption: p(d.caption, lang), group: d.group ?? null };
+    case "job":
+      return { id, title: p(d.title, lang), description: p(d.description, lang), location: d.location ?? null, applyEmail: d.applyEmail ?? null, applyUrl: d.applyUrl ?? null, closesAt: d.closesAt ?? null };
+  }
+}
+
+/** Active, and inside its start/end dates. */
+export function visibleFilter(now = new Date()) {
+  return { active: true, $and: [{ $or: [{ startsAt: { $exists: false } }, { startsAt: null }, { startsAt: { $lte: now } }] }, { $or: [{ endsAt: { $exists: false } }, { endsAt: null }, { endsAt: { $gte: now } }] }] };
+}
