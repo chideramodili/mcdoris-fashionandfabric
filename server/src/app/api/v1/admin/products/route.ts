@@ -9,6 +9,7 @@ import { adminProduct } from "@/lib/product-serializers";
 import { dropNulls } from "@/lib/util";
 import { requireStaff } from "@/lib/session";
 import { audit } from "@/lib/audit";
+import { checkStockLevels } from "@/lib/stock-alerts";
 import { Category } from "@/models/Category";
 import { Product, type IProduct } from "@/models/Product";
 
@@ -28,7 +29,7 @@ export const GET = route(async (req) => {
   const q = sp.get("q")?.trim().slice(0, 100);
   if (q) {
     const safe = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    filter.$or = [{ "name.en": { $regex: safe, $options: "i" } }, { "name.es": { $regex: safe, $options: "i" } }, { slug: { $regex: safe, $options: "i" } }];
+    filter.$or = [{ "name.en": { $regex: safe, $options: "i" } }, { "name.es": { $regex: safe, $options: "i" } }, { slug: { $regex: safe, $options: "i" } }, { code: { $regex: safe, $options: "i" } }];
   }
   if (sp.get("lowStock") === "true") {
     filter.trackStock = true;
@@ -57,6 +58,7 @@ export const POST = route(async (req) => {
 
   try {
     const doc = await Product.create({ ...dropNulls(body), slug });
+    await checkStockLevels([doc._id], { notify: false });
     await audit(req, actor, "product.create", { entity: "product", entityId: String(doc._id), after: { slug, name: body.name, priceCents: body.priceCents, status: doc.status } });
     return json({ product: adminProduct(doc.toObject()) }, { status: 201 });
   } catch (err) {

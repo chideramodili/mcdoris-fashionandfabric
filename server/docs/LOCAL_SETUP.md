@@ -63,3 +63,7 @@ Every email is printed there (with its links), for example the order confirmatio
 ## Live USPS prices (optional)
 
 In `.env`: `SHIPPING_PROVIDER=mock` gives fake prices for testing. For real prices use `SHIPPING_PROVIDER=usps` with `USPS_CLIENT_ID` and `USPS_CLIENT_SECRET` from the client's USPS developer account (developers.usps.com). Then turn on `shipping.live.enabled` in the admin shipping settings and set the real origin ZIP and package size.
+
+## Starting services (consultancy)
+
+`npm run seed:services` adds the consultancy and WhatsApp measurement services with the client's prices. Run it once after the owner account is created (it needs `MONGODB_URI`). Running it again changes nothing.

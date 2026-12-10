@@ -376,6 +376,15 @@ Generated from the backend's own validation rules, so these field lists match wh
 | `points` | integer (min -9007199254740991, max 9007199254740991) | **yes** |  |
 | `note` | string (min 3 chars, max 300 chars) | **yes** |  |
 
+### `POST` /admin/media/import-old-images
+*Who can call it:* Staff sign-in (role-checked)
+
+**Body** (`schema`) · strict
+
+| Field | Type / limits | Required | Default |
+|---|---|---|---|
+| `urls` | list of string (max 500 chars) (min 1 items, max 10 items) | **yes** |  |
+
 ### `PATCH` /admin/messages/:id
 *Who can call it:* Staff sign-in (role-checked)
 
@@ -395,6 +404,16 @@ Generated from the backend's own validation rules, so these field lists match wh
 | `tracking.carrier` | string (max 40 chars) | no |  |
 | `tracking.number` | string (min 1 chars, max 60 chars) | **yes** |  |
 | `tracking.url` | string (max 1000 chars) | no |  |
+
+### `POST` /admin/orders/:number/mark-paid
+*Who can call it:* Staff sign-in (role-checked)
+
+**Body** (`schema`) · strict
+
+| Field | Type / limits | Required | Default |
+|---|---|---|---|
+| `reference` | string (max 80 chars) | no |  |
+| `note` | string (max 300 chars) | no |  |
 
 ### `POST` /admin/orders/:number/notes
 *Who can call it:* Staff sign-in (role-checked)
@@ -425,6 +444,33 @@ Generated from the backend's own validation rules, so these field lists match wh
 |---|---|---|---|
 | `type` | one of: `confirmation`, `shipped` | **yes** |  |
 
+### `GET / POST` /admin/orders/:number/restock
+*Who can call it:* Staff sign-in (role-checked)
+
+**Body** (`schema`) · strict
+
+| Field | Type / limits | Required | Default |
+|---|---|---|---|
+| `items` | list of object (min 1 items, max 50 items) | **yes** |  |
+| `items[].product` | string (pattern `^[a-f0-9]{24}$`) | **yes** |  |
+| `items[].variantId` | string (pattern `^[a-f0-9]{24}$`) or null | no | `null` |
+| `items[].quantity` | number (max 1000000, > 0) | **yes** |  |
+| `note` | string (min 3 chars, max 300 chars) | **yes** |  |
+
+### `POST` /admin/products/:id/duplicate
+*Who can call it:* Staff sign-in (role-checked)
+
+**Body** (`schema`) · strict
+
+| Field | Type / limits | Required | Default |
+|---|---|---|---|
+| `name` | object | **yes** |  |
+| `name.en` | string (min 1 chars, max 200 chars) | **yes** |  |
+| `name.es` | string (max 200 chars) | no |  |
+| `code` | string (min 1 chars, max 40 chars) | no |  |
+| `image` | string (max 1000 chars) | no |  |
+| `stock` | number (min 0, max 1000000) | no | `0` |
+
 ### `GET / PATCH / DELETE` /admin/products/:id
 *Who can call it:* Staff sign-in (role-checked)
 
@@ -433,6 +479,7 @@ Generated from the backend's own validation rules, so these field lists match wh
 | Field | Type / limits | Required | Default |
 |---|---|---|---|
 | `slug` | string (max 80 chars, pattern `^[a-z0-9]+(?:-[a-z0-9]+)*$`) | no |  |
+| `code` | string (min 1 chars, max 40 chars) or null | no |  |
 | `name` | object | no |  |
 | `name.en` | string (min 1 chars, max 200 chars) | **yes** |  |
 | `name.es` | string (max 200 chars) | no |  |
@@ -459,7 +506,7 @@ Generated from the backend's own validation rules, so these field lists match wh
 | `quantityStep` | number (max 10000, > 0) | no |  |
 | `options` | list of object (max 4 items) | no |  |
 | `options[].name` | string (min 1 chars, max 40 chars) | **yes** |  |
-| `options[].values` | list of string (min 1 chars, max 40 chars) (min 1 items, max 30 items) | **yes** |  |
+| `options[].values` | list of string (min 1 chars, max 40 chars) (min 1 items, max 100 items) | **yes** |  |
 | `variants` | list of object (max 200 items) | no |  |
 | `variants[].options` | object | **yes** |  |
 | `variants[].priceCents` | integer (min 0, max 100000000) | no |  |
@@ -503,6 +550,7 @@ Generated from the backend's own validation rules, so these field lists match wh
 | Field | Type / limits | Required | Default |
 |---|---|---|---|
 | `slug` | string (max 80 chars, pattern `^[a-z0-9]+(?:-[a-z0-9]+)*$`) | no |  |
+| `code` | string (min 1 chars, max 40 chars) or null | no |  |
 | `name` | object | **yes** |  |
 | `name.en` | string (min 1 chars, max 200 chars) | **yes** |  |
 | `name.es` | string (max 200 chars) | no |  |
@@ -529,7 +577,7 @@ Generated from the backend's own validation rules, so these field lists match wh
 | `quantityStep` | number (max 10000, > 0) | no |  |
 | `options` | list of object (max 4 items) | no |  |
 | `options[].name` | string (min 1 chars, max 40 chars) | **yes** |  |
-| `options[].values` | list of string (min 1 chars, max 40 chars) (min 1 items, max 30 items) | **yes** |  |
+| `options[].values` | list of string (min 1 chars, max 40 chars) (min 1 items, max 100 items) | **yes** |  |
 | `variants` | list of object (max 200 items) | no |  |
 | `variants[].options` | object | **yes** |  |
 | `variants[].priceCents` | integer (min 0, max 100000000) | no |  |
@@ -630,6 +678,8 @@ Generated from the backend's own validation rules, so these field lists match wh
 | `store.whatsapp` | string (max 30 chars) | **yes** |  |
 | `store.email` | email string (max 254 chars) | **yes** |  |
 | `store.notificationEmail` | email string (max 254 chars) | **yes** |  |
+| `store.alertEmails` | list of string (max 254 chars) (max 5 items) | no | `[]` |
+| `store.alertPhones` | list of string (max 30 chars) (max 5 items) | no | `[]` |
 | `store.hours` | list of object (max 10 items) | **yes** |  |
 | `store.hours[].days` | string (max 40 chars) | **yes** |  |
 | `store.hours[].hours` | string (max 40 chars) | **yes** |  |
@@ -654,6 +704,18 @@ Generated from the backend's own validation rules, so these field lists match wh
 | `shipping.pickup` | object | **yes** |  |
 | `shipping.pickup.enabled` | boolean | **yes** |  |
 | `shipping.pickup.label` | string (max 120 chars) | **yes** |  |
+| `shipping.live` | object | **yes** |  |
+| `shipping.live.enabled` | boolean | **yes** |  |
+| `shipping.live.originPostalCode` | string (pattern `^\d{5}$`) | **yes** |  |
+| `shipping.live.package` | object | **yes** |  |
+| `shipping.live.package.lengthIn` | number (max 108, > 0) | **yes** |  |
+| `shipping.live.package.widthIn` | number (max 108, > 0) | **yes** |  |
+| `shipping.live.package.heightIn` | number (max 108, > 0) | **yes** |  |
+| `shipping.live.services` | list of object (min 1 items, max 4 items) | **yes** |  |
+| `shipping.live.services[].mailClass` | one of: `USPS_GROUND_ADVANTAGE`, `PRIORITY_MAIL` | **yes** |  |
+| `shipping.live.services[].label` | string (max 60 chars) | **yes** |  |
+| `shipping.live.services[].estimatedDays` | string (max 40 chars) | **yes** |  |
+| `shipping.live.markupCents` | integer (min 0, max 10000000) | **yes** |  |
 | `tax` | object | no |  |
 | `tax.enabled` | boolean | **yes** |  |
 | `tax.label` | string (max 40 chars) | **yes** |  |
@@ -698,6 +760,14 @@ Generated from the backend's own validation rules, so these field lists match wh
 | `newsletter.welcomePercent` | integer (min 1, max 100) | **yes** |  |
 | `newsletter.welcomeMinSubtotalCents` | integer (min 0, max 10000000) | **yes** |  |
 | `newsletter.welcomeValidDays` | integer (min 1, max 365) | **yes** |  |
+| `payments` | object | no |  |
+| `payments.zelle` | object | **yes** |  |
+| `payments.zelle.enabled` | boolean | **yes** |  |
+| `payments.zelle.recipient` | string (max 120 chars) | **yes** |  |
+| `payments.zelle.instructions` | string (max 600 chars) | **yes** |  |
+| `payments.zelle.holdHours` | integer (min 1, max 168) | **yes** |  |
+| `payments.paypal` | object | no | `{"enabled": false}` |
+| `payments.paypal.enabled` | boolean | **yes** |  |
 | `languages` | list of one of: `en`, `es` (min 1 items) | no |  |
 
 ### `PATCH` /admin/staff/:id
@@ -878,6 +948,7 @@ Generated from the backend's own validation rules, so these field lists match wh
 | `shippingAddress.country` | string (min 2 chars, max 2 chars) | **yes** |  |
 | `billingAddress` | object (same shape as shippingAddress) | no |  |
 | `shippingRateId` | string (min 1 chars, max 60 chars) | **yes** |  |
+| `paymentMethod` | one of: `card`, `paypal`, `zelle` | no | `"card"` |
 | `notes` | string (max 500 chars) | no |  |
 | `acceptedTerms` | must be `true` | **yes** |  |
 | `marketingOptIn` | boolean | no | `false` |
@@ -956,6 +1027,16 @@ Generated from the backend's own validation rules, so these field lists match wh
 |---|---|---|---|
 | `orderNumber` | string (pattern `^MD-\d{4,10}$`) | **yes** |  |
 | `email` | email string | **yes** |  |
+
+### `POST` /payments/paypal/capture
+*Who can call it:* Public
+
+**Body** (`schema`) · strict
+
+| Field | Type / limits | Required | Default |
+|---|---|---|---|
+| `order` | string (min 3 chars, max 40 chars) | **yes** |  |
+| `token` | string (min 5 chars, max 80 chars, pattern `^[A-Za-z0-9_-]+$`) | **yes** |  |
 
 ### `GET / POST` /products/:slug/reviews
 *Who can call it:* Public

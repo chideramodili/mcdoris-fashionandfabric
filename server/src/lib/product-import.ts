@@ -8,7 +8,7 @@ import { Product } from "../models/Product";
 
 export const IMPORT_MAX_ROWS = 500;
 export const COLUMNS = [
-  "slug", "name_en", "name_es", "description_en", "description_es", "category", "status", "price", "compare_at_price", "sold_by", "unit_label_en", "unit_label_es",
+  "slug", "code", "name_en", "name_es", "description_en", "description_es", "category", "status", "price", "compare_at_price", "sold_by", "unit_label_en", "unit_label_es",
   "min_quantity", "quantity_step", "track_stock", "stock", "low_stock_threshold", "stock_mode", "lead_time_days", "badges", "weight_ounces", "images",
   "variant_options", "variant_price", "variant_stock",
 ] as const;
@@ -25,9 +25,9 @@ export type ImportPlan = { row: number; slug: string; action: "create" | "update
 export const templateCsv = () =>
   [
     csvLine([...COLUMNS]),
-    csvLine(["ankara-royal-blue", "Ankara Royal Blue", "Ankara azul real", "Bold wax print, 6 yards.", "", "ankara-fabrics", "draft", "45.00", "55.00", "yard", "yard", "yarda", "1", "0.5", "yes", "40", "5", "ready_stock", "", "new;hot", "16", "https://example.com/images/ankara-blue-1.jpg;https://example.com/images/ankara-blue-2.jpg", "", "", ""]),
-    csvLine(["lace-shirt", "Lace shirt", "Camisa de encaje", "", "", "ready-to-wear", "draft", "80.00", "", "piece", "", "", "1", "1", "yes", "", "", "ready_stock", "", "", "12", "https://example.com/images/shirt.jpg", "Size=M;Color=White", "80.00", "6"]),
-    csvLine(["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "Size=L;Color=White", "85.00", "4"]),
+    csvLine(["ankara-royal-blue", "7385", "Ankara Royal Blue", "Ankara azul real", "Bold wax print, 6 yards.", "", "ankara-fabrics", "draft", "45.00", "55.00", "yard", "yard", "yarda", "1", "0.5", "yes", "40", "5", "ready_stock", "", "new;hot", "16", "https://example.com/images/ankara-blue-1.jpg;https://example.com/images/ankara-blue-2.jpg", "", "", ""]),
+    csvLine(["lace-shirt", "", "Lace shirt", "Camisa de encaje", "", "", "ready-to-wear", "draft", "80.00", "", "piece", "", "", "1", "1", "yes", "", "", "ready_stock", "", "", "12", "https://example.com/images/shirt.jpg", "Size=M;Color=White", "80.00", "6"]),
+    csvLine(["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "Size=L;Color=White", "85.00", "4"]),
   ].join("\r\n") + "\r\n";
 
 const YES = new Set(["yes", "y", "true", "1"]);
@@ -44,7 +44,7 @@ type VariantIn = { row: number; options: Record<string, string>; priceCents?: nu
 type Group = { row: number; slug: string; cells: Partial<Record<Col, string>>; variants: VariantIn[] };
 
 const FIELD_COL: Record<string, Col> = {
-  slug: "slug", name: "name_en", description: "description_en", category: "category", status: "status", priceCents: "price", compareAtPriceCents: "compare_at_price",
+  slug: "slug", code: "code", name: "name_en", description: "description_en", category: "category", status: "status", priceCents: "price", compareAtPriceCents: "compare_at_price",
   soldBy: "sold_by", unitLabel: "unit_label_en", minQuantity: "min_quantity", quantityStep: "quantity_step", trackStock: "track_stock", stock: "stock",
   lowStockThreshold: "low_stock_threshold", stockMode: "stock_mode", leadTimeDays: "lead_time_days", badges: "badges", weightOunces: "weight_ounces", images: "images",
 };
@@ -133,6 +133,7 @@ export async function runProductImport(input: z.infer<typeof importSchema>) {
     const bad = (col: Col, msg: string) => add(g.row, col, msg);
     const d: Record<string, unknown> = {};
     if (!isUpdate) d.slug = g.slug;
+    if (c.code !== undefined) { if (c.code.length > 40) bad("code", "Keep the item number to 40 characters or fewer."); else d.code = c.code; }
     if (c.name_en !== undefined || c.name_es !== undefined) d.name = { ...(c.name_en !== undefined && { en: c.name_en }), ...(c.name_es !== undefined && { es: c.name_es }) };
     if (c.description_en !== undefined || c.description_es !== undefined) d.description = { ...(c.description_en !== undefined && { en: c.description_en }), ...(c.description_es !== undefined && { es: c.description_es }) };
     if (c.category !== undefined) {

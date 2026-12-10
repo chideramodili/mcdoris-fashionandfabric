@@ -18,6 +18,13 @@ const schema = z
     // Double-check each approved payment with Clover's API (amount and result) before confirming the order.
     CLOVER_VERIFY_PAYMENTS: z.enum(["true", "false"]).default("true"),
 
+    // PayPal (a second way to pay online next to Clover). "none" = off, "mock" = fake PayPal for local testing (refused in production).
+    PAYPAL_PROVIDER: z.enum(["none", "mock", "paypal"]).default("none"),
+    PAYPAL_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
+    PAYPAL_CLIENT_ID: z.string().optional(),
+    PAYPAL_CLIENT_SECRET: z.string().optional(),
+    PAYPAL_WEBHOOK_ID: z.string().optional(), // the id PayPal shows for the webhook you registered; used to check that calls really come from PayPal
+
     // Email. "console" only prints to the terminal (local testing) and is refused in production.
     EMAIL_PROVIDER: z.enum(["console", "resend"]).default("console"),
     RESEND_API_KEY: z.string().optional(),
@@ -55,6 +62,14 @@ const schema = z
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && env.PAYMENT_PROVIDER === "mock") {
       ctx.addIssue({ code: "custom", path: ["PAYMENT_PROVIDER"], message: "mock payments are not allowed in production" });
+    }
+    if (env.NODE_ENV === "production" && env.PAYPAL_PROVIDER === "mock") {
+      ctx.addIssue({ code: "custom", path: ["PAYPAL_PROVIDER"], message: "mock PayPal is not allowed in production" });
+    }
+    if (env.PAYPAL_PROVIDER === "paypal") {
+      for (const key of ["PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET", "PAYPAL_WEBHOOK_ID"] as const) {
+        if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: `${key} is required when PAYPAL_PROVIDER=paypal` });
+      }
     }
     if (env.NODE_ENV === "production" && env.EMAIL_PROVIDER === "console") {
       ctx.addIssue({ code: "custom", path: ["EMAIL_PROVIDER"], message: "console email is not allowed in production" });

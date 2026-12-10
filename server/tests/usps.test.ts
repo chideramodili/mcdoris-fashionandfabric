@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, shippingSchema } from "../../src/lib/settings";
-import { liveRates, parseUspsPrice, resetUspsCache } from "../../src/lib/usps";
-import { listRates, type PricedCart } from "../../src/lib/checkout";
+import { shippingSchema } from "../src/lib/settings";
+import { BASE_SETTINGS } from "./fixtures";
+import { liveRates, parseUspsPrice, resetUspsCache } from "../src/lib/usps";
+import { listRates, type PricedCart } from "../src/lib/checkout";
 
 let fakeEnv: Record<string, string | undefined> = {};
 vi.mock("../src/lib/env", () => ({ getEnv: () => ({ USPS_API_BASE: "https://apis.usps.com", ...fakeEnv }) }));
-const cfg = { ...DEFAULT_SETTINGS.shipping, live: { ...DEFAULT_SETTINGS.shipping.live, enabled: true } };
+const cfg = { ...BASE_SETTINGS.shipping, live: { ...BASE_SETTINGS.shipping.live, enabled: true } };
 
 function setEnv(vars: Record<string, string>) {
   fakeEnv = vars;
@@ -33,7 +34,7 @@ describe("live rates", () => {
     setEnv({ SHIPPING_PROVIDER: "none" });
     expect(await liveRates(cfg, "US", "20912", 16)).toBeNull();
     setEnv({ SHIPPING_PROVIDER: "mock" });
-    expect(await liveRates(DEFAULT_SETTINGS.shipping, "US", "20912", 16)).toBeNull();
+    expect(await liveRates(BASE_SETTINGS.shipping, "US", "20912", 16)).toBeNull();
     expect(await liveRates(cfg, "CA", "20912", 16)).toBeNull();
     expect(await liveRates(cfg, "US", "abc", 16)).toBeNull();
     expect(await liveRates(cfg, "US", "20912", 71 * 16)).toBeNull();
@@ -79,15 +80,15 @@ describe("listRates with live pricing", () => {
   const priced: PricedCart = { lines: [], holds: [], subtotalCents: 10000, weightOunces: 16 };
   it("replaces the flat option for US, keeps flat for other countries and when live is off", async () => {
     setEnv({ SHIPPING_PROVIDER: "mock" });
-    const s = { ...DEFAULT_SETTINGS, shipping: cfg };
+    const s = { ...BASE_SETTINGS, shipping: cfg };
     const us = await listRates(s, priced, { country: "US", postalCode: "20912" });
     expect(us.rates.map((r) => r.id)).toEqual(["usps:USPS_GROUND_ADVANTAGE", "usps:PRIORITY_MAIL"]);
     expect((await listRates(s, priced, { country: "CA", postalCode: "K1A" })).rates[0]?.id).toBe("zone:ca");
-    expect((await listRates(DEFAULT_SETTINGS, priced, { country: "US", postalCode: "20912" })).rates[0]?.id).toBe("zone:us");
+    expect((await listRates(BASE_SETTINGS, priced, { country: "US", postalCode: "20912" })).rates[0]?.id).toBe("zone:us");
   });
   it("applies free shipping to the cheapest live option", async () => {
     setEnv({ SHIPPING_PROVIDER: "mock" });
-    const s = { ...DEFAULT_SETTINGS, shipping: { ...cfg, freeShippingOverCents: 5000 } };
+    const s = { ...BASE_SETTINGS, shipping: { ...cfg, freeShippingOverCents: 5000 } };
     const r = (await listRates(s, priced, { country: "US", postalCode: "20912" })).rates;
     expect(r[0]).toMatchObject({ priceCents: 0, free: true });
     expect(r[1]?.priceCents).toBeGreaterThan(0);

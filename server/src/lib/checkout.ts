@@ -208,6 +208,7 @@ export const checkoutOrderSchema = z
     shippingAddress: addressSchema.nullable().optional(),
     billingAddress: z.unknown().optional(), // reserved: Clover collects billing details on its own page
     shippingRateId: z.string().min(1).max(60),
+    paymentMethod: z.enum(["card", "paypal", "zelle"]).default("card"), // "zelle" = pay by Zelle, staff confirm when the money arrives
     notes: text(500).optional(),
     acceptedTerms: z.literal(true, { error: "You must accept the terms to continue" }),
     marketingOptIn: z.boolean().default(false),

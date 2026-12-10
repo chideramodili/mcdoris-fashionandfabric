@@ -3,6 +3,7 @@ import type { Types } from "mongoose";
 import { connectDb } from "./db";
 import { commitStock, releaseStock, reserveStock } from "./stock";
 import { Cart } from "../models/Cart";
+import { checkStockLevels } from "./stock-alerts";
 import { notifyOrderPaid } from "./notifications";
 import { awardPoints, releaseDiscounts } from "./discounts";
 import { Order, type IOrder } from "../models/Order";
@@ -59,6 +60,7 @@ export async function markPaid(orderId: Types.ObjectId | string, info: { payment
   } else {
     await commitStock(holds);
   }
+  await checkStockLevels(holds.map((h) => h.product)).catch((err) => console.error("Stock check failed:", err));
   if (prev.cart) await Cart.deleteOne({ _id: prev.cart });
   await awardPoints(prev).catch((err) => console.error("Could not award points:", err));
 

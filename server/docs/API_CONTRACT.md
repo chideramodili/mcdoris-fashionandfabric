@@ -1,4 +1,4 @@
-# McDoris Fashion & Fabrics — API Contract v0.15 (DRAFT)
+# McDoris Fashion & Fabrics — API Contract v0.19 (DRAFT)
 
 > v0.14 changes: **staff login can now take two steps** (section 9l). `POST /admin/auth/login` may answer `{twoFactorRequired:true, challenge}` instead of `{user}`: the admin login screen must handle both. Public site unchanged.
 
@@ -433,3 +433,51 @@ Optional for every staff member (owner, manager, staff, support); customers do n
 - Prices are cached on the server for 10 minutes per destination and weight.
 - Admin setting `shipping.live` (saved with the rest of the `shipping` section, which is always sent whole): `{ enabled, originPostalCode: "20912", package: { lengthIn, widthIn, heightIn }, services: [{ mailClass: "USPS_GROUND_ADVANTAGE"|"PRIORITY_MAIL", label, estimatedDays }], markupCents }`. `shipping.live` is now required when saving the shipping section, so the admin form must load the current settings and send them back with the changes.
 - Status: the USPS response parsing is not yet tested against the real USPS service (needs the client's USPS developer credentials). Test once with real credentials before enabling.
+
+
+### 9n. Moving images from the old site (v0.16)
+
+`POST /admin/media/import-old-images` (staff who can edit the catalogue; CSRF needed) body `{ "urls": ["https://mcdorisfashion.com/images/pro_all/hot_item1.jpg", ...] }`, 1 to 10 links per call. Response `{ results: [{ from, to, error }] }`: `to` is the new link on our own storage (use it in the product import CSV `images` column or on a product); `error` says why one image failed, without stopping the others. Only https links on mcdorisfashion.com are accepted; only real JPEG, PNG or WebP files up to 10 MB. Old-site folders: product photos `/images/pro_all/`, homepage slider `/images/bg/`. Errors: 503 `UPLOADS_NOT_CONFIGURED` when the image storage token is missing.
+
+
+### 9o. Fabric items, stock alerts, returns (v0.17)
+
+Each fabric colour/design is its own product (for example "MIKA White 110") inside a category. Products with sizes (bras) can still use variants.
+
+- **Product code:** optional `code` on a product (the number on the item, e.g. "7385"). Send it on create/update (`null` clears it). It is returned on admin and public products, and the admin product search (`q`) matches it.
+- **Duplicate:** `POST /admin/products/:id/duplicate` body `{ name: { en, es? }, code?, image?, stock? }` → 201 `{ product }`. Copies description, category, price, unit, minimum yards, step, weight, etc. The copy is a **draft** with its own stock (`stock`, default 0), no reviews or views, and a new web address made from the name. `image` replaces the copied photos. Sizes/colours are copied with stock 0. Staff who can edit the catalogue only.
+- **Out-of-stock alerts:** when a paid order brings an item to its low-stock level or to zero, the shop's notification email gets one message (not one per sale). Admin products carry `stockAlertLevel: "ok"|"low"|"out"`. Items that count stock and are "ready stock" only. For products with sizes/colours only "out" (every size gone) alerts. The website already shows sold-out items as `out_of_stock`.
+- **Put goods back in stock (returns):**
+  - `GET /admin/orders/:number/restock` → `{ items: [{ product, variantId, sold, canPutBack }] }`.
+  - `POST /admin/orders/:number/restock` body `{ items: [{ product, variantId?, quantity }], note }` (owner, manager). Works for part of an order. Cannot put back more than was sold in total (422 with the amount still possible), so repeating a request cannot inflate stock. Changes stock only; record any refund separately with `POST /admin/orders/:number/refund`.
+  - A full refund with `restock: true` now puts back only what was not already returned.
+- **Colour limit:** one option (e.g. Colour) can now have up to 100 values (was 30).
+
+
+### 9p. Pay with Zelle, alert contacts, client answers (v0.18)
+
+- **Pay with Zelle:** `GET /settings` now has `payments: { zelle: boolean }`. Show a "Pay with Zelle" choice at checkout only when it is true. `POST /checkout/orders` accepts `paymentMethod: "card" | "zelle"` (default `"card"`).
+  - Card: unchanged, response `{ order, payment: { method: "card", redirectUrl } }`.
+  - Zelle: response 201 `{ order: { number, statusToken }, payment: { method: "zelle", zelle: { recipient, instructions, amount: { amount, currency }, reference, holdHours } } }`. Show these on the confirmation page: send `amount` to `recipient` with `reference` (the order number) in the note. The customer also gets an email with the same details. No redirect.
+  - The items are held for `holdHours` (default 48). If the money does not arrive, the hold expires and the stock is released, like an unpaid card order. Error `422 PAYMENT_METHOD_UNAVAILABLE` when Zelle is switched off.
+  - Staff: `POST /admin/orders/:number/mark-paid` body `{ reference?, note? }` (owner and manager) once the money is in the bank. The order then behaves like a paid card order (stock confirmed, emails and texts). Errors: `409 NOT_MANUAL` for card orders, `409 ALREADY_PAID`. If the hold had expired the stock is taken again, and the order is flagged `stock_conflict` if it is gone.
+  - Admin settings: new section `payments: { zelle: { enabled, recipient, instructions, holdHours } }`, saved whole like the others.
+- **Alert contacts:** `store.alertEmails` (up to 5) and `store.alertPhones` (up to 5, e.g. "+12025550100") are added to the settings. New-order, Zelle-order and stock alerts go to `notificationEmail` plus all `alertEmails`; stock alerts also go by text to `alertPhones` when texts are switched on. The low-stock level is per product (`lowStockThreshold`).
+- **Starting values now set from the client's answers:** 6% Maryland sales tax on products (tax is on the items only; `tax.taxShipping` is false, to be confirmed), free US shipping over $300, live USPS prices switched on in the settings (needs the server's `SHIPPING_PROVIDER` and USPS credentials), shipping from ZIP 20912, opening hours Mon-Fri 10am-6pm and Sat 10am-5pm, closed Sunday, Christmas, New Year and Thanksgiving (dates in `booking.closedDates`, to be extended each year), 48 hour cancellation, English only (`languages: ["en"]`), phone +1 202 413 8520, WhatsApp +1 240 940 9615. These are the starting values for a fresh database; an already-saved setting is not overwritten.
+- **Consultancy services:** `npm run seed:services` adds Consultancy 30 min ($35), 1 hour ($65), 1.5 hours ($125), 2 hours ($185) and WhatsApp measurements ($35 per person). Payment is in the shop.
+
+- **Item number in the product spreadsheet (v0.18):** the CSV has a new optional `code` column right after `slug` (the number on the item, up to 40 characters). Files made with the old template still import, because columns are read by their header names. Download the new template again to get the column.
+
+
+### 9q. Pay with PayPal (v0.19)
+
+- **Show the button:** `GET /settings/public` now has `payments: { zelle: boolean, paypal: boolean }`. Show "Pay with PayPal" only when `paypal` is true. Admin settings `payments.paypal: { enabled }` (saved whole with the section).
+- **Start:** `POST /checkout/orders` with `paymentMethod: "paypal"` → 201 `{ order, payment: { method: "paypal", redirectUrl } }`. Send the customer to `redirectUrl` (PayPal's own page). Items are held like an unpaid card order. Error `422 PAYMENT_METHOD_UNAVAILABLE` when PayPal is off.
+- **Coming back:** PayPal sends the customer to `/order/confirmation?paypal=1&order=NUMBER&token=PAYPALTOKEN` after approving, or `/order/confirmation?paypal=cancelled&order=NUMBER` if they cancel. On `paypal=1` the page **must call** `POST /payments/paypal/capture` body `{ order, token }` (CSRF needed). Response `{ status: "paid" | "pending" | "failed" | "review" }`:
+  - `paid`: show the normal confirmation.
+  - `pending`: PayPal is still checking the payment; say "payment is being confirmed", the order updates by itself.
+  - `failed`: payment did not go through; offer to try again.
+  - `review`: amount or details did not match; the order is flagged for staff and not marked paid. Tell the customer we will contact them.
+  Calling it twice is safe.
+- **Safety:** the server checks that the captured amount equals the order total, is in USD, and belongs to this order before marking it paid. A PayPal webhook (`/webhooks/paypal`) also confirms payments if the customer closes the page early.
+- **Refunds:** done in the PayPal dashboard (then record with `POST /admin/orders/:number/refund`). PayPal money goes to the client's PayPal account, not Clover.

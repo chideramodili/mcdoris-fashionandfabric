@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { couponDiscount, couponProblem, COUPON_GENERIC, type CouponRules } from "../../src/lib/coupons";
-import { maxRedeemablePoints, pointsEarned, pointsToReverse, redeemProblem, redeemValueCents } from "../../src/lib/loyalty";
-import { couponCreate, couponUpdate } from "../../src/lib/coupon-schemas";
-import { computeTotals, type PricedCart } from "../../src/lib/checkout";
-import { DEFAULT_SETTINGS, settingsSchema } from "../../src/lib/settings";
+import { couponDiscount, couponProblem, COUPON_GENERIC, type CouponRules } from "../src/lib/coupons";
+import { maxRedeemablePoints, pointsEarned, pointsToReverse, redeemProblem, redeemValueCents } from "../src/lib/loyalty";
+import { couponCreate, couponUpdate } from "../src/lib/coupon-schemas";
+import { BASE_SETTINGS } from "./fixtures";
+import { computeTotals, type PricedCart } from "../src/lib/checkout";
+import { DEFAULT_SETTINGS, settingsSchema } from "../src/lib/settings";
 
 const base: CouponRules = { type: "percent", percentOff: 10, minSubtotalCents: 0, usedCount: 0, active: true };
 const now = new Date("2026-12-10T12:00:00Z");
@@ -58,13 +59,13 @@ describe("loyalty points", () => {
 describe("totals with discounts", () => {
   const priced: PricedCart = { lines: [], holds: [], subtotalCents: 10000, weightOunces: 10 };
   it("subtracts coupon and points, and taxes the discounted amount", async () => {
-    const s = { ...DEFAULT_SETTINGS, tax: { ...DEFAULT_SETTINGS.tax, enabled: true } };
+    const s = { ...BASE_SETTINGS, tax: { ...BASE_SETTINGS.tax, enabled: true } };
     const { totals } = await computeTotals(s, priced, { country: "US", state: "MD", postalCode: "20912" }, "zone:us", { couponDiscountCents: 1000, freeShipping: false, loyaltyDiscountCents: 500 });
     expect(totals.taxCents).toBe(510); // 6% of 85.00
     expect(totals.totalCents).toBe(10000 - 1000 - 500 + 800 + 510);
   });
   it("free shipping coupon zeroes shipping", async () => {
-    const { totals } = await computeTotals(DEFAULT_SETTINGS, priced, { country: "US", state: "MD" }, "zone:us", { couponDiscountCents: 0, freeShipping: true, loyaltyDiscountCents: 0 });
+    const { totals } = await computeTotals(BASE_SETTINGS, priced, { country: "US", state: "MD" }, "zone:us", { couponDiscountCents: 0, freeShipping: true, loyaltyDiscountCents: 0 });
     expect(totals.shippingCents).toBe(0);
     expect(totals.totalCents).toBe(10000);
   });

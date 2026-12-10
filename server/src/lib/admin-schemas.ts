@@ -33,7 +33,7 @@ export const categoryCreate = categoryBase.partial().required({ name: true });
 export const categoryUpdate = categoryBase.partial();
 
 const image = z.object({ url: httpsUrl, alt: loc(200).optional(), width: z.number().int().positive().max(10000).optional(), height: z.number().int().positive().max(10000).optional() }).strict();
-const option = z.object({ name: z.string().trim().min(1).max(40), values: z.array(z.string().trim().min(1).max(40)).min(1).max(30) }).strict();
+const option = z.object({ name: z.string().trim().min(1).max(40), values: z.array(z.string().trim().min(1).max(40)).min(1).max(100) }).strict();
 const variant = z
   .object({
     options: z.record(z.string().max(40), z.string().max(40)),
@@ -46,6 +46,7 @@ const variant = z
 export const productBase = z
   .object({
     slug: slugSchema,
+    code: z.string().trim().min(1).max(40).nullable(), // the number on the item, e.g. "7385"
     name: z.object({ en: z.string().trim().min(1).max(200), es: z.string().trim().max(200).optional() }).strict(),
     description: loc(5000),
     category: objectId,

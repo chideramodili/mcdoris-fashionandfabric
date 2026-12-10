@@ -57,6 +57,8 @@ export interface IOrder {
   payment: { provider?: string; sessionId?: string; paymentId?: string; paidAt?: Date; amountCents?: number };
   tracking?: { carrier?: string; number?: string; url?: string };
   reservation: { state: "held" | "committed" | "released"; expiresAt: Date; holds: { product: Types.ObjectId; variantId?: Types.ObjectId; quantity: number }[] };
+  restocked: { product: Types.ObjectId; variantId?: Types.ObjectId; quantity: number }[]; // goods taken back into stock so far
+  restockVersion: number;
   cart?: Types.ObjectId;
   statusTokenHash: string;
   flags: string[]; // e.g. "stock_conflict": needs a person to look at it
@@ -124,6 +126,8 @@ const schema = new Schema<IOrder>(
       expiresAt: { type: Date, required: true },
       holds: [{ _id: false, product: Schema.Types.ObjectId, variantId: Schema.Types.ObjectId, quantity: Number }],
     },
+    restocked: [{ _id: false, product: Schema.Types.ObjectId, variantId: Schema.Types.ObjectId, quantity: Number }],
+    restockVersion: { type: Number, default: 0 },
     cart: Schema.Types.ObjectId,
     statusTokenHash: { type: String, required: true },
     flags: [String],

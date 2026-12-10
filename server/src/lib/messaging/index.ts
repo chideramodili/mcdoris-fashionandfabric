@@ -52,3 +52,32 @@ export async function sendMessage(channel: Channel, to: string, event: MessageEv
     return { ok: false, error: err instanceof Error ? err.message.slice(0, 300) : "Send failed" };
   }
 }
+
+/** A plain text message to someone at the shop (stock alerts). Never throws; returns whether it was accepted. */
+export async function sendStaffSms(to: string, text: string): Promise<MessageResult> {
+  const env = getEnv();
+  const body = text.replace(/[\r\n\t]+/g, " ").slice(0, 300);
+  if (env.MESSAGING_PROVIDER === "console") {
+    console.log(`[sms:console] to=***${to.slice(-4)} staff: ${body}`);
+    return { ok: true, id: "console" };
+  }
+  try {
+    const form = new URLSearchParams();
+    if (env.TWILIO_MESSAGING_SERVICE_SID) form.set("MessagingServiceSid", env.TWILIO_MESSAGING_SERVICE_SID);
+    else if (env.TWILIO_SMS_FROM) form.set("From", env.TWILIO_SMS_FROM);
+    else return { ok: false, error: "SMS sender is not configured", skipped: true };
+    form.set("To", to);
+    form.set("Body", body);
+    const res = await fetch(`${API}/${env.TWILIO_ACCOUNT_SID}/Messages.json`, {
+      method: "POST",
+      headers: { authorization: `Basic ${Buffer.from(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`).toString("base64")}`, "content-type": "application/x-www-form-urlencoded" },
+      body: form,
+      signal: AbortSignal.timeout(10000),
+    });
+    const j = (await res.json().catch(() => ({}))) as { sid?: string; message?: string; code?: number };
+    if (!res.ok) return { ok: false, error: `Twilio ${res.status}${j.code ? ` (${j.code})` : ""}: ${j.message ?? "error"}`.slice(0, 300) };
+    return { ok: true, id: j.sid };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message.slice(0, 300) : "Send failed" };
+  }
+}

@@ -4,7 +4,7 @@ import { json, readJson, route } from "@/lib/errors";
 import { rolesFor } from "@/lib/permissions";
 import { requireStaff } from "@/lib/session";
 import { audit } from "@/lib/audit";
-import { getSettings, abandonedCartSchema, bookingSchema, messagingSchema, newsletterSchema, loyaltySchema, saveSettingsSection, settingsSchema, shippingSchema, storeSchema, taxSchema } from "@/lib/settings";
+import { getSettings, abandonedCartSchema, bookingSchema, messagingSchema, newsletterSchema, paymentsSchema, loyaltySchema, saveSettingsSection, settingsSchema, shippingSchema, storeSchema, taxSchema } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export const GET = route(async (req) => {
 });
 
 /**
- * Send one or more whole sections: { store?, shipping?, tax?, loyalty?, booking?, messaging?, abandonedCart?, newsletter?, languages? }. Each section is validated in full
+ * Send one or more whole sections: { store?, shipping?, tax?, loyalty?, booking?, messaging?, abandonedCart?, newsletter?, payments?, languages? }. Each section is validated in full
  * and replaces the saved section. Read with GET first, change what you need, and send the section back.
  */
 const patchSchema = z
@@ -27,6 +27,7 @@ const patchSchema = z
     messaging: messagingSchema.optional(),
     abandonedCart: abandonedCartSchema.optional(),
     newsletter: newsletterSchema.optional(),
+    payments: paymentsSchema.optional(),
     languages: settingsSchema.shape.languages.optional(),
   })
   .strict()
@@ -37,7 +38,7 @@ export const PATCH = route(async (req) => {
   const actor = await requireStaff(req, { roles: rolesFor("settings.write") });
   const body = await readJson(req, patchSchema);
   const before = await getSettings();
-  for (const section of ["store", "shipping", "tax", "loyalty", "booking", "messaging", "abandonedCart", "newsletter", "languages"] as const) {
+  for (const section of ["store", "shipping", "tax", "loyalty", "booking", "messaging", "abandonedCart", "newsletter", "payments", "languages"] as const) {
     if (body[section] !== undefined) await saveSettingsSection(section, body[section], actor.email);
   }
   const after = await getSettings();

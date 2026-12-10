@@ -1,17 +1,18 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, mergeSettings, settingsSchema, shippingSchema, type Settings } from "../../src/lib/settings";
-import { ratesFor, totalWeightOunces } from "../../src/lib/shipping";
-import { computeTax } from "../../src/lib/tax";
-import { computeTotals, checkoutOrderSchema, rateAddressSchema, addressSchema, type PricedCart } from "../../src/lib/checkout";
-import { buildLineItems, parseWebhook, verifySignature } from "../../src/lib/payments/clover";
-import { ApiError } from "../../src/lib/errors";
+import { DEFAULT_SETTINGS, mergeSettings, settingsSchema, shippingSchema, type Settings } from "../src/lib/settings";
+import { BASE_SETTINGS } from "./fixtures";
+import { ratesFor, totalWeightOunces } from "../src/lib/shipping";
+import { computeTax } from "../src/lib/tax";
+import { computeTotals, checkoutOrderSchema, rateAddressSchema, addressSchema, type PricedCart } from "../src/lib/checkout";
+import { buildLineItems, parseWebhook, verifySignature } from "../src/lib/payments/clover";
+import { ApiError } from "../src/lib/errors";
 
-const settings = (over: Partial<Settings> = {}): Settings => ({ ...DEFAULT_SETTINGS, ...over });
+const settings = (over: Partial<Settings> = {}): Settings => ({ ...BASE_SETTINGS, ...over });
 const priced = (subtotalCents: number, weightOunces: number): PricedCart => ({ lines: [], holds: [], subtotalCents, weightOunces });
 
 describe("shipping rates (flat rate by zone and weight)", () => {
-  const cfg = DEFAULT_SETTINGS.shipping;
+  const cfg = BASE_SETTINGS.shipping;
   it("matches the zone and weight bracket", () => {
     expect(ratesFor(cfg, "US", 10, 5000).rates[0]).toMatchObject({ id: "zone:us", priceCents: 800 });
     expect(ratesFor(cfg, "US", 40, 5000).rates[0]).toMatchObject({ priceCents: 1200 });
@@ -86,7 +87,7 @@ describe("checkout totals", () => {
   });
   it("needs an address unless it is store pickup", async () => {
     await expect(computeTotals(settings(), priced(10000, 10), null, "zone:us")).rejects.toThrow(ApiError);
-    const s = settings({ shipping: { ...DEFAULT_SETTINGS.shipping, pickup: { enabled: true, label: "Pickup" } } });
+    const s = settings({ shipping: { ...BASE_SETTINGS.shipping, pickup: { enabled: true, label: "Pickup" } } });
     expect((await computeTotals(s, priced(10000, 10), null, "pickup")).totals.shippingCents).toBe(0);
   });
 });
@@ -99,10 +100,10 @@ describe("settings", () => {
     expect((merged.tax as { label: string }).label).toBe("Sales tax");
   });
   it("rejects bad shipping setups", () => {
-    const z = DEFAULT_SETTINGS.shipping.zones;
-    expect(shippingSchema.safeParse({ ...DEFAULT_SETTINGS.shipping, zones: [z[0], z[0]] }).success).toBe(false); // duplicate id
-    expect(shippingSchema.safeParse({ ...DEFAULT_SETTINGS.shipping, zones: [{ ...z[0], brackets: [{ upToOunces: 50, priceCents: 1 }, { upToOunces: 10, priceCents: 2 }] }] }).success).toBe(false);
-    expect(shippingSchema.safeParse({ ...DEFAULT_SETTINGS.shipping, zones: [{ ...z[0], brackets: [{ upToOunces: 10, priceCents: 5.5 }] }] }).success).toBe(false);
+    const z = BASE_SETTINGS.shipping.zones;
+    expect(shippingSchema.safeParse({ ...BASE_SETTINGS.shipping, zones: [z[0], z[0]] }).success).toBe(false); // duplicate id
+    expect(shippingSchema.safeParse({ ...BASE_SETTINGS.shipping, zones: [{ ...z[0], brackets: [{ upToOunces: 50, priceCents: 1 }, { upToOunces: 10, priceCents: 2 }] }] }).success).toBe(false);
+    expect(shippingSchema.safeParse({ ...BASE_SETTINGS.shipping, zones: [{ ...z[0], brackets: [{ upToOunces: 10, priceCents: 5.5 }] }] }).success).toBe(false);
   });
 });
 

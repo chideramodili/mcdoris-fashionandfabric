@@ -7,6 +7,7 @@ import { rolesFor } from "@/lib/permissions";
 import { adminProduct } from "@/lib/product-serializers";
 import { requireStaff } from "@/lib/session";
 import { audit } from "@/lib/audit";
+import { checkStockLevels } from "@/lib/stock-alerts";
 import { Category } from "@/models/Category";
 import { Product } from "@/models/Product";
 
@@ -54,6 +55,7 @@ export const PATCH = route(async (req, ctx: Ctx) => {
       { new: true, runValidators: true },
     ).lean();
     if (!updated) throw new ApiError(404, "NOT_FOUND", "Product not found.");
+    await checkStockLevels([id], { notify: false });
 
     const changed = Object.keys(body);
     const old = existing as unknown as Record<string, unknown>;

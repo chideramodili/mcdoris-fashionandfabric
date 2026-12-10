@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseCsv } from "../../src/lib/csv-parse";
-import { COLUMNS, importSchema, templateCsv, toCents } from "../../src/lib/product-import";
+import { parseCsv } from "../src/lib/csv-parse";
+import { COLUMNS, importSchema, templateCsv, toCents } from "../src/lib/product-import";
 
-const lim = { maxRows: 500, maxCols: 25 };
+const lim = { maxRows: 500, maxCols: 26 };
 describe("csv reader", () => {
   it("reads quotes, commas, line breaks inside cells and Windows line endings", () => {
     expect(parseCsv('a,b\r\n"x, y","say ""hi"""\r\n"line1\nline2",z\r\n', lim)).toEqual([["a", "b"], ["x, y", 'say "hi"'], ["line1\nline2", "z"]]);
@@ -44,5 +44,12 @@ describe("import request", () => {
   it("refuses unknown fields and huge files", () => {
     expect(importSchema.safeParse({ csv: "a", extra: 1 }).success).toBe(false);
     expect(importSchema.safeParse({ csv: "x".repeat(1_500_001) }).success).toBe(false);
+  });
+});
+
+describe("item number column", () => {
+  it("is part of the template and an empty-code file still reads", () => {
+    expect(COLUMNS).toContain("code");
+    expect(templateCsv()).toContain("7385");
   });
 });

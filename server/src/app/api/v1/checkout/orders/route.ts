@@ -5,6 +5,7 @@ import { checkoutOrderSchema, computeTotals, priceCart } from "@/lib/checkout";
 import { ApiError, json, readJson, route } from "@/lib/errors";
 import { newStatusToken } from "@/lib/orders";
 import { createPaymentSession, providerName } from "@/lib/payments";
+import { createPaypalSession, paypalEnabled } from "@/lib/payments/paypal";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { getSettings } from "@/lib/settings";
 import { getSessionUser } from "@/lib/session";
@@ -12,6 +13,7 @@ import { releaseStock, reserveStock, StockError } from "@/lib/stock";
 import { audit } from "@/lib/audit";
 import { earnFor, releaseDiscounts, reserveCoupon, reservePoints, resolveDiscounts } from "@/lib/discounts";
 import { optBackIn } from "@/lib/unsubscribe";
+import { notifyZelleOrder } from "@/lib/notifications";
 import { Cart } from "@/models/Cart";
 import { Order } from "@/models/Order";
 import { nextSequence } from "@/models/Counter";
@@ -30,6 +32,10 @@ export const POST = route(async (req) => {
   const body = await readJson(req, checkoutOrderSchema);
 
   const settings = await getSettings();
+  const zelle = body.paymentMethod === "zelle";
+  if (zelle && !settings.payments.zelle.enabled) throw new ApiError(422, "PAYMENT_METHOD_UNAVAILABLE", "Paying with Zelle is not available right now.", { paymentMethod: "Not available" });
+  const paypal = body.paymentMethod === "paypal";
+  if (paypal && !(settings.payments.paypal.enabled && paypalEnabled())) throw new ApiError(422, "PAYMENT_METHOD_UNAVAILABLE", "Paying with PayPal is not available right now.", { paymentMethod: "Not available" });
   const { cart } = await loadCart(req, false);
   const priced = await priceCart(cart, settings);
   const isPickup = body.shippingRateId === "pickup";
@@ -78,15 +84,15 @@ export const POST = route(async (req) => {
       totals,
       coupon: d.coupon ? { code: d.coupon.code, type: d.coupon.type, discountCents: d.adjustments.couponDiscountCents, freeShipping: d.adjustments.freeShipping } : undefined,
       loyalty: { pointsRedeemed: d.pointsToUse, pointsToEarn: user ? earnFor(settings, priced.subtotalCents, d.adjustments) : 0, pointsReversed: 0 },
-      payment: { provider: providerName() },
+      payment: { provider: zelle ? "zelle" : paypal ? "paypal" : providerName() },
       reservation: {
         state: "held",
-        expiresAt: new Date(now.getTime() + HOLD_MINUTES * 60 * 1000),
+        expiresAt: new Date(now.getTime() + (zelle ? settings.payments.zelle.holdHours * 60 : HOLD_MINUTES) * 60 * 1000),
         holds: priced.holds.map((h) => ({ product: h.product, variantId: h.variantId ?? undefined, quantity: h.quantity })),
       },
       cart: cart?._id,
       statusTokenHash: hash,
-      history: [{ at: now, text: "Order placed, waiting for payment" }],
+      history: [{ at: now, text: zelle ? "Order placed, waiting for a Zelle payment" : "Order placed, waiting for payment" }],
     });
     orderId = order._id;
     if (body.marketingOptIn) await optBackIn(body.contact.email).catch((e) => console.error("Could not update opt-out:", e));
@@ -102,7 +108,18 @@ export const POST = route(async (req) => {
     if (d.coupon) await reserveCoupon(d.coupon, order._id, body.contact.email);
     if (user && d.pointsToUse > 0) await reservePoints(user._id, d.pointsToUse, { id: order._id, number });
 
-    const session = await createPaymentSession({
+    if (zelle) {
+      const z = settings.payments.zelle;
+      await audit(req, user, "order.create", { entity: "order", entityId: number, after: { totalCents: totals.totalCents, provider: "zelle", coupon: d.coupon?.code, pointsUsed: d.pointsToUse }, actorEmail: body.contact.email });
+      const saved = await Order.findById(order._id);
+      if (saved) await notifyZelleOrder(saved).catch((e) => console.error("Zelle emails failed:", e));
+      return json(
+        { order: { number, statusToken: token }, payment: { method: "zelle", zelle: { recipient: z.recipient, instructions: z.instructions, amount: { amount: totals.totalCents, currency: "USD" }, reference: number, holdHours: z.holdHours } } },
+        { status: 201 },
+      );
+    }
+
+    const paymentOrder = {
       number,
       email: body.contact.email,
       name: body.shippingAddress?.name,
@@ -114,11 +131,13 @@ export const POST = route(async (req) => {
       taxCents: totals.taxCents,
       discountCents: totals.discountCents + totals.loyaltyDiscountCents,
       totalCents: totals.totalCents,
-    });
+      shipTo: !isPickup && body.shippingAddress ? body.shippingAddress : undefined,
+    };
+    const session = paypal ? await createPaypalSession(paymentOrder, settings.store.name) : await createPaymentSession(paymentOrder);
     await Order.updateOne({ _id: order._id }, { $set: { "payment.sessionId": session.sessionId } });
-    await audit(req, user, "order.create", { entity: "order", entityId: number, after: { totalCents: totals.totalCents, provider: providerName(), coupon: d.coupon?.code, pointsUsed: d.pointsToUse }, actorEmail: body.contact.email });
+    await audit(req, user, "order.create", { entity: "order", entityId: number, after: { totalCents: totals.totalCents, provider: paypal ? "paypal" : providerName(), coupon: d.coupon?.code, pointsUsed: d.pointsToUse }, actorEmail: body.contact.email });
 
-    return json({ order: { number, statusToken: token }, payment: { redirectUrl: session.redirectUrl } }, { status: 201 });
+    return json({ order: { number, statusToken: token }, payment: { method: paypal ? "paypal" : "card", redirectUrl: session.redirectUrl } }, { status: 201 });
   } catch (err) {
     // Anything failing after the stock was held must give the stock back and close the order.
     if (orderId) await releaseDiscounts(orderId as string);

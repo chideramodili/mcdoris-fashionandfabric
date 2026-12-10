@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dayOfWeek, isDateString, localParts, tzOffsetMinutes, zonedToUtc } from "../../src/lib/time";
-import { cellStarts, slotsForDate, type SlotRules } from "../../src/lib/slots";
-import { canCustomerCancel, rulesFrom } from "../../src/lib/bookings";
-import { bookingCreate, serviceCreate, serviceUpdate, staffBookingUpdate } from "../../src/lib/booking-schemas";
-import { bookingSchema, DEFAULT_SETTINGS } from "../../src/lib/settings";
-import { customerBookingMessage } from "../../src/lib/email/booking-templates";
+import { addDays, dayOfWeek, isDateString, localParts, tzOffsetMinutes, zonedToUtc } from "../src/lib/time";
+import { cellStarts, slotsForDate, type SlotRules } from "../src/lib/slots";
+import { canCustomerCancel, rulesFrom } from "../src/lib/bookings";
+import { bookingCreate, serviceCreate, serviceUpdate, staffBookingUpdate } from "../src/lib/booking-schemas";
+import { bookingSchema } from "../src/lib/settings";
+import { BASE_SETTINGS } from "./fixtures";
+import { customerBookingMessage } from "../src/lib/email/booking-templates";
 
 const TZ = "America/New_York";
-const rules: SlotRules = { ...rulesFrom(DEFAULT_SETTINGS.booking), leadHours: 0 };
+const rules: SlotRules = { ...rulesFrom(BASE_SETTINGS.booking), leadHours: 0 };
 const svc = { durationMinutes: 60, bufferMinutes: 0, capacity: 1 };
 const now = new Date("2026-12-01T12:00:00Z");
 const MIN = 60000;
@@ -80,7 +81,7 @@ describe("slot generation", () => {
 });
 
 describe("cancellation window", () => {
-  const settings = DEFAULT_SETTINGS.booking; // 24 hours
+  const settings = BASE_SETTINGS.booking; // 24 hours
   it("allows cancelling a day or more ahead only", () => {
     const n = new Date("2026-12-10T12:00:00Z");
     expect(canCustomerCancel({ status: "confirmed", start: new Date("2026-12-11T13:00:00Z") }, settings, n)).toBe(true);
@@ -108,7 +109,7 @@ describe("booking schemas", () => {
     expect(staffBookingUpdate.safeParse({ status: "pending" }).success).toBe(false);
   });
   it("opening hours must be consistent", () => {
-    const b = DEFAULT_SETTINGS.booking;
+    const b = BASE_SETTINGS.booking;
     expect(bookingSchema.safeParse(b).success).toBe(true);
     expect(bookingSchema.safeParse({ ...b, hours: [{ day: 1, open: "18:00", close: "09:00" }] }).success).toBe(false);
     expect(bookingSchema.safeParse({ ...b, hours: [{ day: 1, open: "09:00", close: null }] }).success).toBe(false);

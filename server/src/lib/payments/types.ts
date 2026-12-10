@@ -11,6 +11,7 @@ export type PaymentOrder = {
   taxCents: number;
   discountCents: number;
   totalCents: number;
+  shipTo?: { name: string; line1: string; line2?: string; city: string; state: string; postalCode: string; country: string }; // sent to PayPal so the sale is covered by their seller protection
 };
 
 export type PaymentSession = { sessionId: string; redirectUrl: string; expiresAt?: Date };

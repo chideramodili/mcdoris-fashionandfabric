@@ -5,7 +5,7 @@ import { ApiError, json, readJson, route } from "@/lib/errors";
 import { adminOrder, checkRefund } from "@/lib/order-admin";
 import { rolesFor } from "@/lib/permissions";
 import { requireStaff } from "@/lib/session";
-import { restockStock } from "@/lib/stock";
+import { restockOrder } from "@/lib/order-restock";
 import { audit } from "@/lib/audit";
 import { reversePointsForRefund } from "@/lib/discounts";
 import { Order } from "@/models/Order";
@@ -59,7 +59,7 @@ export const POST = route(async (req, ctx: { params: Promise<{ number: string }>
   if (!updated) throw new ApiError(409, "CONFLICT", "This order was just changed. Reload and check before refunding again.");
 
   if (body.restock) {
-    await restockStock(order.reservation.holds.map((h) => ({ product: h.product, variantId: h.variantId ?? null, quantity: h.quantity })));
+    await restockOrder(order._id, "all").catch((e) => console.error("Could not restock after refund:", e));
   }
   await reversePointsForRefund(order, newRefunded).catch((e) => console.error("Could not reverse points:", e));
   await audit(req, actor, "order.refund", {

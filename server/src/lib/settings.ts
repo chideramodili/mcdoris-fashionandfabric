@@ -14,6 +14,8 @@ export const storeSchema = z
     whatsapp: text(30), // international format, e.g. +12024138520
     email: text(254),
     notificationEmail: text(254), // where new-order alerts go
+    alertEmails: z.array(text(254)).max(5).default([]), // extra people who get new-order and stock alerts
+    alertPhones: z.array(text(30)).max(5).default([]), // numbers that get stock alerts by text (international format, +1...)
     hours: z.array(z.object({ days: text(40), hours: text(40) }).strict()).max(10),
     social: z.object({ facebook: text(300), instagram: text(300), youtube: text(300) }).strict(),
   })
@@ -127,6 +129,20 @@ export const bookingSchema = z
     });
   });
 
+export const paymentsSchema = z
+  .object({
+    zelle: z
+      .object({
+        enabled: z.boolean(), // "Pay with Zelle" at checkout; staff mark the order paid when the money arrives
+        recipient: text(120), // the Zelle email or phone customers send to
+        instructions: text(600),
+        holdHours: z.number().int().min(1).max(168), // how long the items are kept for an unpaid Zelle order
+      })
+      .strict(),
+    paypal: z.object({ enabled: z.boolean() }).strict().default({ enabled: false }), // "Pay with PayPal" at checkout (also needs PAYPAL_PROVIDER on the server)
+  })
+  .strict();
+
 export const messagingSchema = z.object({ smsEnabled: z.boolean(), whatsappEnabled: z.boolean() }).strict();
 
 export const abandonedCartSchema = z
@@ -152,10 +168,11 @@ export const newsletterSchema = z
   .strict();
 
 export const settingsSchema = z
-  .object({ store: storeSchema, shipping: shippingSchema, tax: taxSchema, loyalty: loyaltySchema, booking: bookingSchema, messaging: messagingSchema, abandonedCart: abandonedCartSchema, newsletter: newsletterSchema, languages: z.array(z.enum(["en", "es"])).min(1) })
+  .object({ store: storeSchema, shipping: shippingSchema, tax: taxSchema, loyalty: loyaltySchema, booking: bookingSchema, messaging: messagingSchema, abandonedCart: abandonedCartSchema, newsletter: newsletterSchema, payments: paymentsSchema, languages: z.array(z.enum(["en", "es"])).min(1) })
   .strict();
 
 export type Settings = z.infer<typeof settingsSchema>;
+export type PaymentsSettings = z.infer<typeof paymentsSchema>;
 export type ShippingSettings = z.infer<typeof shippingSchema>;
 export type NewsletterSettings = z.infer<typeof newsletterSchema>;
 export type AbandonedCartSettings = z.infer<typeof abandonedCartSchema>;
@@ -172,10 +189,12 @@ export const DEFAULT_SETTINGS: Settings = {
     name: "McDoris Fashion & Fabrics",
     tagline: "…the most famous fashion designer in the DMV Area",
     address: { line1: "7635 New Hampshire Avenue", city: "Takoma Park", state: "MD", postalCode: "20912", country: "US" },
-    phones: [], // PLACEHOLDER: official numbers still to be provided
-    whatsapp: "", // PLACEHOLDER
+    phones: ["+12024138520"],
+    whatsapp: "+12409409615",
     email: "", // PLACEHOLDER
-    notificationEmail: "", // PLACEHOLDER
+    notificationEmail: "", // PLACEHOLDER: client gave mcfashionhub@gmal.com (typo?), confirm the spelling before using
+    alertEmails: [],
+    alertPhones: [],
     hours: [
       { days: "Monday - Friday", hours: "9AM - 6PM" },
       { days: "Saturday", hours: "9AM - 5PM" },
@@ -187,7 +206,7 @@ export const DEFAULT_SETTINGS: Settings = {
     confirmedByClient: false,
     defaultItemWeightOunces: 16, // PLACEHOLDER
     handlingCents: 0,
-    freeShippingOverCents: null, // PLACEHOLDER: no free shipping until the client decides
+    freeShippingOverCents: 30000, // client: free shipping on US purchases over $300
     freeShippingZoneIds: ["us"],
     zones: [
       // PLACEHOLDER prices, to be replaced with real USPS-based rates or the client's chosen flat rates.
@@ -197,8 +216,8 @@ export const DEFAULT_SETTINGS: Settings = {
     ],
     pickup: { enabled: false, label: "Pick up at our Takoma Park store" },
     live: {
-      enabled: false, // PLACEHOLDER: stays off until USPS credentials and the real package size are confirmed
-      originPostalCode: "20912", // PLACEHOLDER: Takoma Park, confirm with the client
+      enabled: true, // client chose live USPS prices; works once SHIPPING_PROVIDER and the USPS credentials are set
+      originPostalCode: "20912", // client: ships from 20912
       package: { lengthIn: 12, widthIn: 10, heightIn: 4 }, // PLACEHOLDER
       services: [
         { mailClass: "USPS_GROUND_ADVANTAGE", label: "USPS Ground Advantage", estimatedDays: "2-5 business days" },
@@ -208,7 +227,7 @@ export const DEFAULT_SETTINGS: Settings = {
     },
   },
   tax: {
-    enabled: false, // PLACEHOLDER: stays off until the client confirms tax rules
+    enabled: true, // client: 6% Maryland sales tax on products (services are not charged online)
     label: "Sales tax",
     rateBasisPoints: 600,
     states: ["MD"],
@@ -224,28 +243,29 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   booking: {
     enabled: true,
-    confirmedByClient: false, // PLACEHOLDER: hours, notice and cancellation rules still to be confirmed
+    confirmedByClient: false, // hours and cancellation confirmed; booking window (how far ahead) still to be confirmed
     timezone: "America/New_York",
     slotMinutes: 30,
     leadHours: 12,
     maxDaysAhead: 60,
-    cancelHoursBefore: 24,
+    cancelHoursBefore: 48,
     autoConfirm: true,
     hours: [
       { day: 0, open: null, close: null },
-      { day: 1, open: "09:00", close: "18:00" },
-      { day: 2, open: "09:00", close: "18:00" },
-      { day: 3, open: "09:00", close: "18:00" },
-      { day: 4, open: "09:00", close: "18:00" },
-      { day: 5, open: "09:00", close: "18:00" },
-      { day: 6, open: "09:00", close: "17:00" },
+      { day: 1, open: "10:00", close: "18:00" },
+      { day: 2, open: "10:00", close: "18:00" },
+      { day: 3, open: "10:00", close: "18:00" },
+      { day: 4, open: "10:00", close: "18:00" },
+      { day: 5, open: "10:00", close: "18:00" },
+      { day: 6, open: "10:00", close: "17:00" },
     ],
-    closedDates: [],
+    closedDates: ["2026-12-25", "2027-01-01", "2027-11-25", "2027-12-25", "2028-01-01"], // Christmas, New Year, Thanksgiving; add the next years' dates as they come
   },
   messaging: { smsEnabled: false, whatsappEnabled: false }, // PLACEHOLDER: off until Twilio and the WhatsApp templates are set up
   abandonedCart: { enabled: false, confirmedByClient: false, delayHours: 3, maxReminders: 1, secondDelayHours: 48, couponCode: "" }, // PLACEHOLDER
   newsletter: { enabled: false, confirmedByClient: false, welcomeCouponEnabled: false, welcomePercent: 10, welcomeMinSubtotalCents: 0, welcomeValidDays: 30 }, // PLACEHOLDER: the client decides the welcome offer
-  languages: ["en", "es"],
+  payments: { zelle: { enabled: false, recipient: "", instructions: "Send the exact total with Zelle and put your order number in the note. We confirm your order as soon as we see the payment.", holdHours: 48 }, paypal: { enabled: false } }, // PLACEHOLDER: Zelle off (cannot confirm itself); PayPal off until the client's PayPal account is connected
+  languages: ["en"], // client chose English only for launch
 };
 
 function isPlain(v: unknown): v is Record<string, unknown> {
@@ -272,7 +292,7 @@ export async function getSettings(): Promise<Settings> {
   return parsed.data;
 }
 
-export async function saveSettingsSection(section: "store" | "shipping" | "tax" | "loyalty" | "booking" | "messaging" | "abandonedCart" | "newsletter" | "languages", value: unknown, by: string): Promise<void> {
+export async function saveSettingsSection(section: "store" | "shipping" | "tax" | "loyalty" | "booking" | "messaging" | "abandonedCart" | "newsletter" | "payments" | "languages", value: unknown, by: string): Promise<void> {
   await connectDb();
   await Setting.updateOne({ _id: "store" }, { $set: { [`data.${section}`]: value, updatedBy: by } }, { upsert: true });
 }
@@ -286,6 +306,7 @@ export function publicSettings(s: Settings) {
     loyalty: { enabled: s.loyalty.enabled, pointsPerDollar: s.loyalty.pointsPerDollar, centsPerPoint: s.loyalty.centsPerPoint, minRedeemPoints: s.loyalty.minRedeemPoints, maxRedeemPercent: s.loyalty.maxRedeemPercent },
     booking: { enabled: s.booking.enabled, timezone: s.booking.timezone, leadHours: s.booking.leadHours, maxDaysAhead: s.booking.maxDaysAhead, cancelHoursBefore: s.booking.cancelHoursBefore, hours: s.booking.hours, closedDates: s.booking.closedDates },
     messaging: s.messaging,
+    payments: { zelle: s.payments.zelle.enabled, paypal: s.payments.paypal.enabled },
     newsletter: { enabled: s.newsletter.enabled, welcomeOffer: s.newsletter.welcomeCouponEnabled ? { percentOff: s.newsletter.welcomePercent, minSubtotalCents: s.newsletter.welcomeMinSubtotalCents } : null },
     languages: s.languages,
     currency: "USD" as const,

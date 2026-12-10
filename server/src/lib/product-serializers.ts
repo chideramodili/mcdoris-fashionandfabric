@@ -13,6 +13,7 @@ export function publicProduct(p: Lean, lang: Lang, category?: { id: string; slug
   return {
     id: String(p._id),
     slug: p.slug,
+    code: p.code ?? null,
     name: pick(p.name, lang),
     description: pick(p.description, lang),
     category: category ?? null,
@@ -64,6 +65,8 @@ export function adminProduct(p: Lean) {
   return {
     id: String(p._id),
     slug: p.slug,
+    code: p.code ?? null,
+    stockAlertLevel: p.stockAlertLevel ?? "ok",
     name: p.name,
     description: p.description ?? {},
     category: String(p.category),

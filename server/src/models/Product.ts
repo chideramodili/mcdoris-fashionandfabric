@@ -10,6 +10,8 @@ const text = { en: { type: String, trim: true }, es: { type: String, trim: true 
 export interface IProduct {
   _id: Types.ObjectId;
   slug: string;
+  code?: string;
+  stockAlertLevel: "ok" | "low" | "out";
   name: { en: string; es?: string };
   description?: { en?: string; es?: string };
   category: Types.ObjectId;
@@ -44,6 +46,8 @@ export interface IProduct {
 const schema = new Schema<IProduct>(
   {
     slug: { type: String, required: true, unique: true, lowercase: true, match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/ },
+    code: { type: String, trim: true, maxlength: 40, index: true },
+    stockAlertLevel: { type: String, enum: ["ok", "low", "out"], default: "ok" },
     name: { en: { type: String, required: true, trim: true, maxlength: 200 }, es: { type: String, trim: true, maxlength: 200 } },
     description: { en: { type: String, maxlength: 5000 }, es: { type: String, maxlength: 5000 } },
     category: { type: Schema.Types.ObjectId, ref: "Category", required: true, index: true },

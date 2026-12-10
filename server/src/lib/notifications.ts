@@ -5,16 +5,18 @@ import { sendEmail } from "./email/send";
 import { orderConfirmation, orderShipped, staffNewOrder } from "./email/templates";
 import { customerBookingMessage, staffBookingMessage } from "./email/booking-templates";
 import { pick } from "./catalogue";
+import { orderAwaitingZelle, staffZelleOrder } from "./email/zelle-templates";
+import { stockAlertMessage, type StockAlert } from "./email/stock-alert-template";
 import { contactMessage } from "./email/contact-template";
 import type { IBooking } from "../models/Booking";
-import { sendMessage, type Channel } from "./messaging";
+import { sendMessage, sendStaffSms, type Channel } from "./messaging";
 import type { MessageData, MessageEvent } from "./messaging/templates";
 import { normalizePhone } from "./phone";
 import { formatLocal } from "./time";
 import { Notification } from "../models/Notification";
 import type { IOrder } from "../models/Order";
 
-export type NotificationType = "order_confirmation" | "order_shipped" | "staff_new_order" | "verify_email" | "password_reset" | "booking_confirmation" | "booking_cancelled" | "booking_reminder" | "staff_new_booking" | "contact_message" | "newsletter_confirm" | "newsletter_welcome" | "newsletter_campaign";
+export type NotificationType = "order_confirmation" | "order_shipped" | "staff_new_order" | "verify_email" | "password_reset" | "booking_confirmation" | "booking_cancelled" | "booking_reminder" | "staff_new_booking" | "contact_message" | "newsletter_confirm" | "newsletter_welcome" | "newsletter_campaign" | "staff_stock_alert" | "order_awaiting_zelle" | "staff_zelle_order";
 
 async function deliver(order: IOrder | null, type: NotificationType, to: string, build: () => { subject: string; html: string; text: string }) {
   let result;
@@ -47,9 +49,7 @@ export async function notifyOrderPaid(order: IOrder): Promise<void> {
   const appUrl = getEnv().APP_URL;
   await deliver(order, "order_confirmation", order.contact.email, () => orderConfirmation(order, shop, appUrl));
   await sendOrderTexts(order, "order_confirmed", shop.name, appUrl);
-  if (shop.notificationEmail) {
-    await deliver(order, "staff_new_order", shop.notificationEmail, () => staffNewOrder(order, shop, appUrl));
-  }
+  for (const to of alertEmails(shop)) await deliver(order, "staff_new_order", to, () => staffNewOrder(order, shop, appUrl));
 }
 
 export async function notifyShipped(order: IOrder): Promise<boolean> {
@@ -127,3 +127,34 @@ export const sendOrderTexts = (o: IOrder, event: "order_confirmed" | "order_ship
 
 export const sendBookingTexts = (b: IBooking, event: "booking_confirmed" | "booking_reminder", shopName: string, tz: string) =>
   sendTexts(b.notify, b.customer.phone, event, b.language, { shop: shopName, number: b.number, service: pick(b.serviceName, b.language), when: formatLocal(b.start, tz, b.language) });
+
+/** Zelle order saved: tell the customer how to pay and tell the shop to watch for the money. */
+export async function notifyZelleOrder(order: IOrder): Promise<void> {
+  const settings = await getSettings();
+  const shop = settings.store;
+  const appUrl = getEnv().APP_URL;
+  const zelle = settings.payments.zelle;
+  await deliver(order, "order_awaiting_zelle", order.contact.email, () => orderAwaitingZelle(order, shop, zelle, appUrl, zelle.holdHours));
+  for (const to of alertEmails(shop)) await deliver(order, "staff_zelle_order", to, () => staffZelleOrder(order, shop, appUrl));
+}
+
+/** Everyone at the shop who should get alerts: the main notification email plus the extra ones, without repeats. */
+export function alertEmails(shop: { notificationEmail: string; alertEmails: string[] }): string[] {
+  return [...new Set([shop.notificationEmail, ...shop.alertEmails].map((e) => e.trim()).filter(Boolean))];
+}
+
+/** Tells the shop an item is running low or sold out, by email and (if texts are on) by text. Does nothing when nobody is set up. */
+export async function notifyStockAlert(alert: StockAlert): Promise<void> {
+  const settings = await getSettings();
+  const shop = settings.store;
+  const appUrl = getEnv().APP_URL;
+  for (const to of alertEmails(shop)) await deliver(null, "staff_stock_alert", to, () => stockAlertMessage(alert, shop, appUrl));
+  if (settings.messaging.smsEnabled) {
+    const label = alert.code ? `${alert.name} (${alert.code})` : alert.name;
+    const text = `${shop.name}: ${alert.level === "out" ? "SOLD OUT" : `Running low (about ${alert.left} ${alert.unit} left)`}: ${label}`;
+    for (const raw of shop.alertPhones) {
+      const to = normalizePhone(raw);
+      if (to) await sendStaffSms(to, text).catch((e) => console.error("Stock alert text failed:", e));
+    }
+  }
+}
