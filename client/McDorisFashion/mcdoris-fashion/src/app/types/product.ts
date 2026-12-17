@@ -1,6 +1,7 @@
 export type Product = {
   id: string;
   name: string;
+  description?: string;
   brand: string;
   price: number;
   oldPrice?: number;
@@ -8,10 +9,10 @@ export type Product = {
   images?: string[];
   category: string;
   sizes: string[];
-  colors: string[];
   soldOut: boolean;
   stock: number;
   rating: number;
   reviewCount: number;
+  soldCount?: number;
   saleEndsAt?: string;
 };

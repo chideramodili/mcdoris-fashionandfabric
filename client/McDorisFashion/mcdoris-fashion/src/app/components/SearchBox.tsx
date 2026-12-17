@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CURRENCY } from "../lib/settings";
+import { SearchIcon } from "./Icons";
 
 type Suggestion = {
   id: string;
@@ -75,7 +76,9 @@ export default function SearchBox() {
 
   return (
     <div ref={boxRef} className="md:relative">
-      <button onClick={() => setOpen(!open)}>Search</button>
+      <button onClick={() => setOpen(!open)} aria-label="Search">
+  <SearchIcon />
+</button>
 
       {open && (
         <div className="fixed inset-x-4 top-16 z-50 border bg-white p-3 shadow-lg md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-96">

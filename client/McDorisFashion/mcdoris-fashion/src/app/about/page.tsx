@@ -1,19 +1,23 @@
-import Button from "../components/Button";
+import PageTitle from "../components/PageTitle";
+import { STORE_NAME } from "../lib/settings";
 
+export const metadata = { title: "About Us" };
 export default function AboutPage() {
   return (
-    <main className="mx-auto max-w-3xl px-6">
-      <h1 className="text-3xl font-bold">About Us</h1>
+    <main className="pb-16">
+      <PageTitle title="About Us" />
 
-      <p className="mt-4">
-        McDoris Fashion &amp; Fabrics sells fashion and fabrics made for you.
-      </p>
-      <p className="mt-4">
-        Replace this text with the store&apos;s real story, supplied by the client.
-      </p>
-
-      <div className="mt-8">
-        <Button href="/shop">Start Shopping</Button>
+      <div className="mx-auto max-w-3xl space-y-5 px-6 leading-relaxed">
+        <h2 className="text-2xl">Our story</h2>
+        <p>
+          {STORE_NAME} is a fashion and fabrics store. This text is a
+          placeholder. The store owner will provide the real story.
+        </p>
+        <h2 className="text-2xl">What we offer</h2>
+        <p>
+          Quality clothing and fabrics, carefully chosen and delivered to your
+          door. Placeholder text.
+        </p>
       </div>
     </main>
   );

@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { ReactNode } from "react";
 
-type ButtonProps = {
+export default function Button({
+  children,
+  href,
+}: {
   children: ReactNode;
   href: string;
-};
-
-export default function Button({ children, href }: ButtonProps) {
+}) {
   return (
     <Link
       href={href}
-      className="inline-block bg-black px-8 py-4 text-white hover:bg-gray-800"
+      className="inline-block rounded-[10px] bg-lemon px-10 py-3 font-semibold tracking-wide text-white shadow-[0_20px_35px_rgba(0,0,0,0.15)]"
     >
       {children}
     </Link>

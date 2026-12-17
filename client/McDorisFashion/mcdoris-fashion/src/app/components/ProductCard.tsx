@@ -20,22 +20,22 @@ export default function ProductCard({ product }: { product: Product }) {
         )}
 
         {product.soldOut && (
-          <span className="absolute left-2 top-2 bg-black px-2 py-1 text-xs text-white">
-            Sold out
+          <span className="absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-gray-500/80 px-2 text-center text-[10px] font-semibold leading-tight text-white">
+            SOLD OUT
           </span>
         )}
       </div>
 
-      <h3 className="mt-3 font-semibold">{product.name}</h3>
+      <p className="mt-3 font-heading text-sm md:text-base">{product.name}</p>
       <StarRating rating={product.rating} reviewCount={product.reviewCount} />
 
-      <div className="mt-1 flex items-center gap-2">
-        <span>
+      <div className="mt-1 flex items-center gap-2 text-sm">
+        <span className="font-medium">
           {CURRENCY}
           {product.price.toLocaleString()}
         </span>
         {product.oldPrice && (
-          <span className="text-sm text-gray-400 line-through">
+          <span className="text-muted line-through">
             {CURRENCY}
             {product.oldPrice.toLocaleString()}
           </span>

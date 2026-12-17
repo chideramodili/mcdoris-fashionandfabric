@@ -1,19 +1,26 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  ReactNode,
+} from "react";
 import { CartItem } from "../types/cart";
 
 type CartContextType = {
   items: CartItem[];
-  addItem: (item: CartItem) => void;
-  removeItem: (key: string) => void;
-  changeQuantity: (key: string, amount: number) => void;
-  clearCart: () => void;
+  loaded: boolean;
   isOpen: boolean;
-  openCart: () => void;
-  closeCart: () => void;
   count: number;
   subtotal: number;
+  addItem: (item: Omit<CartItem, "key">) => void;
+  removeItem: (key: string) => void;
+  changeQuantity: (key: string, quantity: number) => void;
+  clearCart: () => void;
+  openCart: () => void;
+  closeCart: () => void;
 };
 
 const CartContext = createContext<CartContextType | null>(null);
@@ -23,29 +30,38 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
 
+  // Load the saved cart when the site opens
   useEffect(() => {
     try {
       const saved = localStorage.getItem("cart");
       if (saved) setItems(JSON.parse(saved));
-    } catch {}
+    } catch {
+      // Ignore a broken or missing saved cart.
+    }
     setLoaded(true);
   }, []);
 
+  // Save the cart every time it changes
   useEffect(() => {
-    if (loaded) localStorage.setItem("cart", JSON.stringify(items));
+    if (!loaded) return;
+    try {
+      localStorage.setItem("cart", JSON.stringify(items));
+    } catch {
+      // Storage not available. The cart still works for this visit.
+    }
   }, [items, loaded]);
 
-  function addItem(newItem: CartItem) {
+  function addItem(item: Omit<CartItem, "key">) {
+    const key = `${item.productId}-${item.size}`;
+
     setItems((current) => {
-      const existing = current.find((i) => i.key === newItem.key);
+      const existing = current.find((i) => i.key === key);
       if (existing) {
         return current.map((i) =>
-          i.key === newItem.key
-            ? { ...i, quantity: i.quantity + newItem.quantity }
-            : i
+          i.key === key ? { ...i, quantity: i.quantity + item.quantity } : i
         );
       }
-      return [...current, newItem];
+      return [...current, { ...item, key }];
     });
   }
 
@@ -53,26 +69,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems((current) => current.filter((i) => i.key !== key));
   }
 
-  function changeQuantity(key: string, amount: number) {
+  function changeQuantity(key: string, quantity: number) {
+    const safe = Math.max(1, quantity);
     setItems((current) =>
-      current
-        .map((i) =>
-          i.key === key ? { ...i, quantity: i.quantity + amount } : i
-        )
-        .filter((i) => i.quantity > 0)
+      current.map((i) => (i.key === key ? { ...i, quantity: safe } : i))
     );
   }
 
   function clearCart() {
     setItems([]);
-  }
-
-  function openCart() {
-    setIsOpen(true);
-  }
-
-  function closeCart() {
-    setIsOpen(false);
   }
 
   const count = items.reduce((total, i) => total + i.quantity, 0);
@@ -82,15 +87,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
     <CartContext.Provider
       value={{
         items,
+        loaded,
+        isOpen,
+        count,
+        subtotal,
         addItem,
         removeItem,
         changeQuantity,
         clearCart,
-        isOpen,
-        openCart,
-        closeCart,
-        count,
-        subtotal,
+        openCart: () => setIsOpen(true),
+        closeCart: () => setIsOpen(false),
       }}
     >
       {children}

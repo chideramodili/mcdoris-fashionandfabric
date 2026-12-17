@@ -1,56 +1,79 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Product } from "../types/product";
 import ProductCard from "./ProductCard";
-import Button from "./Button";
 
-const categories = [
-  "All",
-  "Men's Fashion",
-  "Women's Fashion",
-  "Women Accessories",
-  "Men Accessories",
-  "Discount Deals",
-];
+const DISCOUNT_TAB = "Discount Deals";
 
 export default function NewArrivals({ products }: { products: Product[] }) {
-  const [active, setActive] = useState("All");
+  const [homeCategories, setHomeCategories] = useState<string[]>([]);
+  const [chosen, setChosen] = useState("");
 
-  const visible = products.filter((p) => {
-    if (active === "All") return true;
-    if (active === "Discount Deals") return p.oldPrice !== undefined;
-    return p.category === active;
-  });
+  // Ask which categories the admin ticked "Show on homepage".
+  useEffect(() => {
+    fetch("/api/categories?home=1")
+      .then((res) => res.json())
+      .then((names) => setHomeCategories(names))
+      .catch(() => setHomeCategories([]));
+  }, []);
+
+  const tabs = [...homeCategories, DISCOUNT_TAB];
+  const active = chosen && tabs.includes(chosen) ? chosen : tabs[0];
+
+  const shown =
+    active === DISCOUNT_TAB
+      ? products.filter((p) => p.oldPrice)
+      : products.filter(
+          (p) => p.category.toLowerCase() === active.toLowerCase()
+        );
+
+  const viewMoreLink =
+    active === DISCOUNT_TAB
+      ? "/shop"
+      : `/category/${encodeURIComponent(active)}`;
 
   return (
-    <section className="mx-auto mt-20 max-w-7xl px-6">
-      <h2 className="text-center text-3xl font-bold">New Arrivals</h2>
+    <section className="mx-auto max-w-7xl px-6 py-12 md:py-16">
+      <h2 className="text-center text-3xl md:text-4xl">New Arrivals</h2>
 
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
-        {categories.map((c) => (
+      {/* Tabs: they scroll sideways on a phone */}
+      <div className="mt-8 flex gap-6 overflow-x-auto md:justify-center">
+        {tabs.map((tab) => (
           <button
-            key={c}
-            onClick={() => setActive(c)}
-            className={`border px-5 py-3 ${active === c ? "bg-black text-white" : ""}`}
+            key={tab}
+            onClick={() => setChosen(tab)}
+            className={`shrink-0 border-b-2 pb-1 text-sm ${
+              tab === active
+                ? "border-brand text-brand"
+                : "border-transparent text-muted"
+            }`}
           >
-            {c}
+            {tab}
           </button>
         ))}
       </div>
 
-      {visible.length === 0 ? (
-        <p className="mt-8 text-center">No products in this category yet.</p>
+      {shown.length === 0 ? (
+        <p className="mt-10 text-center text-sm text-muted">
+          Nothing here yet.
+        </p>
       ) : (
-        <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-3 lg:gap-8">
-          {visible.slice(0, 6).map((product) => (
-            <ProductCard key={product.id} product={product} />
+        <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6">
+          {shown.slice(0, 6).map((p) => (
+            <ProductCard key={p.id} product={p} />
           ))}
         </div>
       )}
 
       <div className="mt-10 text-center">
-        <Button href="/shop">View More</Button>
+        <Link
+          href={viewMoreLink}
+          className="inline-block bg-lemon px-10 py-3 font-semibold"
+        >
+          View More
+        </Link>
       </div>
     </section>
   );

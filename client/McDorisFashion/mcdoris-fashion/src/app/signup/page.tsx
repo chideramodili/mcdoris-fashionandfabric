@@ -1,29 +1,33 @@
 "use client";
 
-import { useState, FormEvent } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../context/AuthContext";
-import BackButton from "../components/BackButton";
+import AuthShell from "../components/AuthShell";
+
+const inputClass =
+  "w-full border-b border-line py-3 text-sm outline-none focus:border-black";
+
 export default function SignupPage() {
-  const { signup } = useAuth();
   const router = useRouter();
-  const [name, setName] = useState("");
+  const { signup } = useAuth();
+
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setError("");
 
-    if (!name.trim()) {
-      setError("Enter your name.");
-      return;
-    }
-    if (!email.includes("@")) {
-      setError("Enter a valid email.");
+    if (phone.replace(/\D/g, "").length < 7) {
+      setError("Please enter a valid phone number.");
       return;
     }
     if (password.length < 8) {
@@ -31,76 +35,90 @@ export default function SignupPage() {
       return;
     }
     if (password !== confirm) {
-      setError("The passwords do not match.");
+      setError("The two passwords do not match.");
       return;
     }
 
-    setError("");
-    setSubmitting(true);
+    setBusy(true);
     try {
-      await signup(name, email, password);
+      await signup({ firstName, lastName, email, phone, password });
       router.push("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setError(err instanceof Error ? err.message : "Could not sign up.");
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   }
 
   return (
-    <main className="mx-auto max-w-md px-6">
-        <BackButton />
-      <h1 className="text-3xl font-bold">Create account</h1>
+    <AuthShell page="signup" title="Create Account" subtitle="Join McDoris Fashion & Fabrics.">
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="grid gap-6 sm:grid-cols-2">
+          <input
+            required
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            placeholder="First name"
+            className={inputClass}
+          />
+          <input
+            required
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            placeholder="Last name"
+            className={inputClass}
+          />
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Email"
+            className={inputClass}
+          />
+          <input
+            type="tel"
+            required
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="Phone"
+            className={inputClass}
+          />
+          <input
+            type="password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Password"
+            className={inputClass}
+          />
+          <input
+            type="password"
+            required
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            placeholder="Confirm password"
+            className={inputClass}
+          />
+        </div>
 
-      <form onSubmit={handleSubmit} className="mt-6">
-        <label className="block font-semibold">Name</label>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="mt-1 w-full border px-4 py-3"
-        />
-
-        <label className="mt-4 block font-semibold">Email address</label>
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="mt-1 w-full border px-4 py-3"
-        />
-
-        <label className="mt-4 block font-semibold">Password</label>
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="mt-1 w-full border px-4 py-3"
-        />
-
-        <label className="mt-4 block font-semibold">Confirm password</label>
-        <input
-          type="password"
-          value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-          className="mt-1 w-full border px-4 py-3"
-        />
-
-        {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-red-500">{error}</p>}
 
         <button
           type="submit"
-          disabled={submitting}
-          className="mt-6 w-full bg-black py-4 text-white disabled:bg-gray-400"
+          disabled={busy}
+          className="w-full bg-lemon py-3 font-semibold disabled:opacity-60"
         >
-          {submitting ? "Creating account..." : "Create account"}
+          {busy ? "Creating account..." : "Register Now"}
         </button>
-      </form>
 
-      <p className="mt-6">
-        Already have an account?{" "}
-        <Link href="/login" className="underline">
-          Login
-        </Link>
-      </p>
-    </main>
+        <p className="text-center text-sm text-muted">
+          Already have an account?{" "}
+          <Link href="/login" className="text-black underline">
+            Sign in
+          </Link>
+        </p>
+      </form>
+    </AuthShell>
   );
 }

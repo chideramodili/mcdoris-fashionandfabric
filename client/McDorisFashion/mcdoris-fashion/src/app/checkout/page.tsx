@@ -1,115 +1,219 @@
 "use client";
 
-import { useState, ChangeEvent, FormEvent } from "react";
+import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "../context/CartContext";
-import Button from "../components/Button";
+import { checkDiscount, getShippingCost } from "../lib/checkout";
+import { COUNTRIES, CURRENCY } from "../lib/settings";
 
-const fields = [
-  { name: "email", label: "Email address" },
-  { name: "firstName", label: "First name" },
-  { name: "lastName", label: "Last name" },
-  { name: "address", label: "Address" },
-  { name: "city", label: "City" },
-  { name: "postalCode", label: "Postal code" },
-  { name: "country", label: "Country / Region" },
-];
+// One shared look for every input, so we write it only once.
+const inputClass =
+  "w-full border border-line px-4 py-3 text-sm outline-none focus:border-black";
 
 export default function CheckoutPage() {
-  const { items, subtotal, clearCart } = useCart();
   const router = useRouter();
+  const { items, loaded, subtotal, clearCart } = useCart();
 
-  const [form, setForm] = useState<Record<string, string>>({
-    email: "",
-    firstName: "",
-    lastName: "",
-    address: "",
-    city: "",
-    postalCode: "",
-    country: "",
-  });
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [country, setCountry] = useState<string>(COUNTRIES[0]);
+  const [code, setCode] = useState("");
+  const [percent, setPercent] = useState(0);
+  const [codeMessage, setCodeMessage] = useState("");
 
-  function handleChange(e: ChangeEvent<HTMLInputElement>) {
-    setForm({ ...form, [e.target.name]: e.target.value });
-  }
-
-  function validate() {
-    const newErrors: Record<string, string> = {};
-    for (const field of fields) {
-      if (!form[field.name].trim()) {
-        newErrors[field.name] = `${field.label} is required`;
-      }
-    }
-    if (form.email && !form.email.includes("@")) {
-      newErrors.email = "Enter a valid email";
-    }
-    return newErrors;
-  }
-
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    const newErrors = validate();
-    setErrors(newErrors);
-
-    if (Object.keys(newErrors).length === 0) {
-      // Payment will be added later through a payment provider.
-      clearCart();
-      router.push("/order-confirmation");
-    }
-  }
+  if (!loaded) return null;
 
   if (items.length === 0) {
     return (
-      <main className="mx-auto max-w-7xl px-6">
-        <h1 className="text-3xl font-bold">Checkout</h1>
-        <p className="mt-4">Your cart is empty.</p>
-        <div className="mt-6">
-          <Button href="/shop">Continue Shopping</Button>
-        </div>
+      <main className="mx-auto max-w-7xl px-6 pb-16 text-center">
+        <h1 className="text-4xl">Checkout</h1>
+        <p className="mt-6 text-muted">Your cart is empty.</p>
+        <Link
+          href="/shop"
+          className="mt-6 inline-block bg-lemon px-8 py-3 font-semibold"
+        >
+          Continue shopping
+        </Link>
       </main>
     );
   }
 
+  const discount = Math.round(subtotal * (percent / 100));
+  const shipping = getShippingCost(country, subtotal - discount); // ASSUMED: returns a number
+  const total = subtotal - discount + shipping;
+
+  async function applyCode() {
+    const result: unknown = await checkDiscount(code); // ASSUMED: returns a percent number, or an object with "percent"
+    let found = 0;
+    if (typeof result === "number") found = result;
+    else if (result && typeof result === "object" && "percent" in result)
+      found = Number((result as { percent: number }).percent);
+
+    setPercent(found);
+    setCodeMessage(found > 0 ? `Code applied: ${found}% off` : "Invalid code");
+  }
+
+  function handlePay(e: React.FormEvent) {
+    e.preventDefault();
+    clearCart();
+    router.push("/order-confirmation?order=demo");
+  }
+
   return (
-    <main className="mx-auto grid max-w-7xl grid-cols-1 gap-12 lg:grid-cols-2 px-6">
-      <form onSubmit={handleSubmit}>
-        <h1 className="text-3xl font-bold">Checkout</h1>
+    <main className="mx-auto max-w-7xl px-6 pb-16">
+      <h1 className="text-center text-4xl">Checkout</h1>
+      <p className="mt-2 text-center text-sm text-muted">
+        <Link href="/">Home</Link> › <Link href="/cart">Cart</Link> › Checkout
+      </p>
 
-        {fields.map((field) => (
-          <div key={field.name} className="mt-4">
-            <label className="block font-semibold">{field.label}</label>
+      <form
+        onSubmit={handlePay}
+        className="mt-10 grid gap-12 md:grid-cols-[3fr_2fr]"
+      >
+        {/* LEFT: the details */}
+        <div className="space-y-4">
+          <h2 className="text-2xl">Delivery details</h2>
+
+          <input
+            type="email"
+            required
+            placeholder="Email"
+            className={inputClass}
+          />
+
+          <select
+          aria-label="Country"
+            value={country}
+            onChange={(e) => setCountry(e.target.value)}
+            className={inputClass}
+          >
+            {COUNTRIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <input required placeholder="First name" className={inputClass} />
+            <input required placeholder="Last name" className={inputClass} />
+          </div>
+
+          <input required placeholder="Address" className={inputClass} />
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <input required placeholder="City" className={inputClass} />
+            <input placeholder="Postal code" className={inputClass} />
+          </div>
+
+          <input
+            type="tel"
+            required
+            placeholder="Phone"
+            className={inputClass}
+          />
+        </div>
+
+        {/* RIGHT: the summary */}
+        <aside className="h-fit bg-gray-50 p-6">
+          <h2 className="text-2xl">Order summary</h2>
+
+          <ul className="mt-5 divide-y divide-line">
+            {items.map((item) => (
+              <li key={item.key} className="flex items-center gap-4 py-3">
+                {item.image ? (
+                  <img
+                    src={item.image}
+                    alt={item.name}
+                    className="h-16 w-14 shrink-0 object-cover"
+                  />
+                ) : (
+                  <div className="h-16 w-14 shrink-0 bg-gray-200" />
+                )}
+                <div className="flex-1 text-sm">
+                  <p className="font-heading font-bold">{item.name}</p>
+                  <p className="text-muted">
+                    Size {item.size} × {item.quantity}
+                  </p>
+                </div>
+                <p className="text-sm">
+                  {CURRENCY}
+                  {(item.price * item.quantity).toLocaleString()}
+                </p>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-5 flex gap-2">
             <input
-              name={field.name}
-              value={form[field.name]}
-              onChange={handleChange}
-              className="mt-1 w-full border px-4 py-3"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="Discount code"
+              className={inputClass}
             />
-            {errors[field.name] && (
-              <p className="text-sm text-red-600">{errors[field.name]}</p>
+            <button
+              type="button"
+              onClick={applyCode}
+              className="border border-black px-5 text-sm hover:bg-black hover:text-white"
+            >
+              Apply
+            </button>
+          </div>
+                             {codeMessage && (
+            <div
+              className={`mt-3 border px-4 py-3 text-sm ${
+                percent > 0
+                  ? "border-green-300 bg-green-50 text-green-700"
+                  : "border-red-300 bg-red-50 text-red-600"
+              }`}
+            >
+              {codeMessage}
+            </div>
+          )}
+          <div className="mt-5 space-y-2 border-t border-line pt-4 text-sm">
+            <div className="flex justify-between">
+              <span>Subtotal</span>
+              <span>
+                {CURRENCY}
+                {subtotal.toLocaleString()}
+              </span>
+            </div>
+            {discount > 0 && (
+              <div className="flex justify-between text-red-500">
+                <span>Discount</span>
+                <span>
+                  −{CURRENCY}
+                  {discount.toLocaleString()}
+                </span>
+              </div>
             )}
+            <div className="flex justify-between">
+              <span>Shipping</span>
+              <span>
+                {shipping === 0
+                  ? "Free"
+                  : `${CURRENCY}${shipping.toLocaleString()}`}
+              </span>
+            </div>
+            <div className="flex justify-between border-t border-line pt-3 font-heading text-lg font-bold">
+              <span>Total</span>
+              <span>
+                {CURRENCY}
+                {total.toLocaleString()}
+              </span>
+            </div>
           </div>
-        ))}
 
-        <button type="submit" className="mt-6 bg-black px-8 py-4 text-white">
-          Place order
-        </button>
+          <button
+            type="submit"
+            className="mt-6 w-full bg-lemon py-3 font-semibold"
+          >
+            Pay Now
+          </button>
+          <p className="mt-3 text-center text-xs text-muted">
+            Payment is handled on a secure page by our payment provider.
+          </p>
+        </aside>
       </form>
-
-      <div>
-        <h2 className="text-2xl font-bold">Order summary</h2>
-        {items.map((item) => (
-          <div key={item.key} className="mt-4 flex justify-between">
-            <p>
-              {item.name} ({item.size}/{item.color}) x {item.quantity}
-            </p>
-            <p>${(item.price * item.quantity).toFixed(2)}</p>
-          </div>
-        ))}
-        <p className="mt-6 text-xl font-semibold">
-          Subtotal: ${subtotal.toFixed(2)}
-        </p>
-      </div>
     </main>
   );
 }

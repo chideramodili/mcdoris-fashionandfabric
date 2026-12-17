@@ -5,9 +5,9 @@ import { banners as fakeBanners } from "./banners";
 
 const API_URL = process.env.API_URL;
 
-export async function getProducts(): Promise<Product[]> {
+export async function getProducts():  Promise<Product[]> {
   if (!API_URL) return fakeProducts;
-
+ return [];
   const response = await fetch(`${API_URL}/products`);
   if (!response.ok) throw new Error("Could not load products");
   return response.json();

@@ -1,72 +1,146 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import CartLink from "./CartLink";
-import AccountLink from "./AccountLink";
+import { usePathname } from "next/navigation";
 import SearchBox from "./SearchBox";
-const links = [
-  { href: "/", label: "Home" },
-  { href: "/shop", label: "Shop" },
-  { href: "/products", label: "Products" },
-];
+import AccountLink from "./AccountLink";
+import CartLink from "./CartLink";
 
-const pageLinks = [
-  { href: "/about", label: "About Us" },
-  { href: "/faq", label: "FAQ" },
-  { href: "/returns", label: "Returns" },
-];
-
-export default function Header() {
-  const [open, setOpen] = useState(false);
+function NavLink({
+  href,
+  children,
+  onClick,
+}: {
+  href: string;
+  children: React.ReactNode;
+  onClick?: () => void;
+}) {
+  const pathname = usePathname();
+  const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
 
   return (
-    <header className="mx-auto max-w-7xl px-6 py-5">
-      <div className="flex items-center justify-between">
-        <Link href="/" className="text-2xl font-bold md:text-3xl">
+    <Link
+      href={href}
+      onClick={onClick}
+      className={`text-sm text-brand underline-offset-8 hover:underline ${
+        active && href !== "/" ? "underline" : ""
+      }`}
+    >
+      {children}
+    </Link>
+  );
+}
+
+export default function Header() {
+  const pathname = usePathname();
+  const isHome = pathname === "/";
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [categories, setCategories] = useState<string[]>([]);
+
+  useEffect(() => {
+    fetch("/api/categories")
+      .then((res) => res.json())
+      .then((data) => setCategories(data))
+      .catch(() => setCategories([]));
+  }, []);
+
+  function closeMenu() {
+    setMenuOpen(false);
+  }
+
+  return (
+    <header className="relative z-40 bg-white">
+      <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center gap-4 px-6 py-4 md:grid-cols-[1fr_auto_1fr]">
+        {/* Logo */}
+        <Link href="/" className="font-heading text-3xl text-brand md:text-4xl">
           McDoris
         </Link>
 
-        <nav className="hidden items-center gap-10 md:flex">
-          {links.map((l) => (
-            <Link key={l.href} href={l.href}>
-              {l.label}
-            </Link>
-          ))}
+        {/* Desktop links, in the middle */}
+        <nav className="hidden items-center gap-8 md:flex">
+          <NavLink href="/">Home</NavLink>
+          <NavLink href="/about">About</NavLink>
 
           <div className="group relative">
-            <span className="cursor-pointer">Pages ▾</span>
-            <div className="absolute left-0 top-full z-40 hidden min-w-40 flex-col gap-3 border bg-white p-4 group-hover:flex">
-              {pageLinks.map((l) => (
-                <Link key={l.href} href={l.href}>
-                  {l.label}
-                </Link>
-              ))}
-            </div>
+            <span className="cursor-pointer text-sm text-brand">
+              Categories ⌄
+            </span>
+            {categories.length > 0 && (
+              <div className="invisible absolute left-0 top-full z-50 w-48 border border-line bg-white p-2 shadow-lg group-hover:visible">
+                {categories.map((c) => (
+                  <Link
+                    key={c}
+                    href={`/category/${encodeURIComponent(c)}`}
+                    className="block px-3 py-2 text-sm hover:bg-gray-50"
+                  >
+                    {c}
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
+
+          <NavLink href="/contact">Contact</NavLink>
+          <NavLink href="/shop">Shop</NavLink>
+
+          {/* Homepage only: Sign in + Sign Up sit right after the links */}
+          {isHome && <AccountLink />}
         </nav>
 
-        <div className="flex items-center gap-4">
-          <SearchBox />
-          <AccountLink />
-          <CartLink />
+        {/* Right side */}
+        <div className="flex items-center justify-end gap-4">
+          {!isHome && <SearchBox />}
+          <div className={isHome ? "md:hidden" : ""}>
+            <AccountLink />
+          </div>
+          {!isHome && <CartLink />}
+
           <button
-            onClick={() => setOpen(!open)}
+            onClick={() => setMenuOpen(!menuOpen)}
             aria-label="Menu"
-            className="text-2xl md:hidden"
+            className="text-2xl leading-none text-brand md:hidden"
           >
-            {open ? "✕" : "☰"}
+            {menuOpen ? "✕" : "☰"}
           </button>
         </div>
       </div>
 
-      {open && (
-        <nav className="mt-4 flex flex-col gap-4 md:hidden">
-          {[...links, ...pageLinks].map((l) => (
-            <Link key={l.href} href={l.href} onClick={() => setOpen(false)}>
-              {l.label}
-            </Link>
-          ))}
+      {/* Phone menu */}
+      {menuOpen && (
+        <nav className="space-y-4 border-t border-line bg-white px-6 py-5 md:hidden">
+          <NavLink href="/" onClick={closeMenu}>
+            Home
+          </NavLink>
+          <div className="space-y-4">
+            <NavLink href="/shop" onClick={closeMenu}>
+              Shop
+            </NavLink>
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm text-brand">Categories</p>
+            {categories.map((c) => (
+              <Link
+                key={c}
+                href={`/category/${encodeURIComponent(c)}`}
+                onClick={closeMenu}
+                className="block pl-4 text-sm"
+              >
+                {c}
+              </Link>
+            ))}
+          </div>
+          <div className="space-y-4">
+            <NavLink href="/about" onClick={closeMenu}>
+              About
+            </NavLink>
+          </div>
+          <div className="space-y-4">
+            <NavLink href="/contact" onClick={closeMenu}>
+              Contact
+            </NavLink>
+          </div>
         </nav>
       )}
     </header>

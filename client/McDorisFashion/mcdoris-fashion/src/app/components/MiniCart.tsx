@@ -2,64 +2,119 @@
 
 import Link from "next/link";
 import { useCart } from "../context/CartContext";
+import { CURRENCY } from "../lib/settings";
 
 export default function MiniCart() {
-  const { items, isOpen, closeCart, removeItem, changeQuantity, subtotal } = useCart();
+  const { items, isOpen, closeCart, subtotal, removeItem, changeQuantity } =
+    useCart();
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 bg-black/50" onClick={closeCart} />
+    <div className="fixed inset-0 z-50 flex justify-end">
+      {/* Dark background. Clicking it closes the cart. */}
+      <button
+        onClick={closeCart}
+        aria-label="Close cart"
+        className="absolute inset-0 bg-black/40"
+      />
 
-      <aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white p-6">
+      <aside className="relative flex h-full w-full max-w-md flex-col bg-white p-6 shadow-xl">
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold">Your cart</h2>
-          <button onClick={closeCart} aria-label="Close cart" className="text-2xl">
+          <h2 className="text-2xl">Shopping Cart</h2>
+          <button
+            onClick={closeCart}
+            aria-label="Close cart"
+            className="text-2xl leading-none"
+          >
             ✕
           </button>
         </div>
 
-        <div className="mt-6 flex-1 overflow-y-auto">
-          {items.length === 0 ? (
-            <p>Your cart is empty.</p>
-          ) : (
-            items.map((item) => (
-              <div key={item.key} className="flex justify-between border-b py-4">
-                <div>
-                  <p className="font-semibold">{item.name}</p>
-                  <p className="text-sm text-gray-600">
-                    {item.size} / {item.color}
+        {items.length === 0 ? (
+          <p className="mt-10 text-center text-muted">Your cart is empty.</p>
+        ) : (
+          <ul className="mt-6 flex-1 divide-y divide-line overflow-y-auto">
+            {items.map((item) => (
+              <li key={item.key} className="flex gap-4 py-4">
+                {item.image ? (
+                  <img
+                    src={item.image}
+                    alt={item.name}
+                    className="h-24 w-20 shrink-0 object-cover"
+                  />
+                ) : (
+                  <div className="h-24 w-20 shrink-0 bg-gray-200" />
+                )}
+
+                <div className="flex flex-1 flex-col">
+                  <p className="font-heading font-bold">{item.name}</p>
+                  <p className="text-sm text-muted">Size: {item.size}</p>
+                  <p className="mt-1 text-sm">
+                    {CURRENCY}
+                    {item.price.toLocaleString()}
                   </p>
-                  <div className="mt-2 flex items-center gap-3">
-                    <button onClick={() => changeQuantity(item.key, -1)} className="border px-2">-</button>
-                    <span>{item.quantity}</span>
-                    <button onClick={() => changeQuantity(item.key, 1)} className="border px-2">+</button>
+
+                  <div className="mt-auto flex items-center justify-between">
+                    <div className="flex items-center border border-line text-sm">
+                      <button
+                        onClick={() =>
+                          changeQuantity(item.key, item.quantity - 1)
+                        }
+                        className="h-8 w-8"
+                        aria-label="Decrease quantity"
+                      >
+                        −
+                      </button>
+                      <span className="w-6 text-center">{item.quantity}</span>
+                      <button
+                        onClick={() =>
+                          changeQuantity(item.key, item.quantity + 1)
+                        }
+                        className="h-8 w-8"
+                        aria-label="Increase quantity"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      onClick={() => removeItem(item.key)}
+                      className="text-xs text-muted underline"
+                    >
+                      Remove
+                    </button>
                   </div>
-                  <button onClick={() => removeItem(item.key)} className="mt-2 text-sm text-red-600">
-                    Remove
-                  </button>
                 </div>
-                <p>${(item.price * item.quantity).toFixed(2)}</p>
-              </div>
-            ))
-          )}
-        </div>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {items.length > 0 && (
-          <div className="border-t pt-4">
-            <p className="flex justify-between text-lg font-semibold">
+          <div className="border-t border-line pt-4">
+            <div className="flex justify-between font-heading text-lg font-bold">
               <span>Subtotal</span>
-              <span>${subtotal.toFixed(2)}</span>
+              <span>
+                {CURRENCY}
+                {subtotal.toLocaleString()}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              Shipping is worked out at checkout.
             </p>
+
             <Link
               href="/checkout"
               onClick={closeCart}
-              className="mt-4 block bg-black py-4 text-center text-white"
+              className="mt-4 block bg-lemon py-3 text-center font-semibold"
             >
               Checkout
             </Link>
-            <Link href="/cart" onClick={closeCart} className="mt-3 block text-center underline">
+            <Link
+              href="/cart"
+              onClick={closeCart}
+              className="mt-3 block text-center text-sm underline"
+            >
               View Cart
             </Link>
           </div>
