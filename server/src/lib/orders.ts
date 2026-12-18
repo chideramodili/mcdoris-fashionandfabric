@@ -4,6 +4,7 @@ import { connectDb } from "./db";
 import { commitStock, releaseStock, reserveStock } from "./stock";
 import { Cart } from "../models/Cart";
 import { checkStockLevels } from "./stock-alerts";
+import { enqueuePushes, flushPushes } from "./clover-inventory/push";
 import { notifyOrderPaid } from "./notifications";
 import { awardPoints, releaseDiscounts } from "./discounts";
 import { Order, type IOrder } from "../models/Order";
@@ -46,11 +47,13 @@ export async function markPaid(orderId: Types.ObjectId | string, info: { payment
   if (!prev) return false;
 
   const holds = prev.reservation.holds.map((h) => ({ product: h.product, variantId: h.variantId ?? null, quantity: h.quantity }));
+  let committed = false;
   if (prev.reservation.state === "released") {
     // The customer paid after the hold had expired. Try to take the stock again; if it is gone, flag it for a person.
     try {
       await reserveStock(holds);
       await commitStock(holds);
+      committed = true;
     } catch {
       await Order.updateOne(
         { _id: prev._id },
@@ -59,6 +62,13 @@ export async function markPaid(orderId: Types.ObjectId | string, info: { payment
     }
   } else {
     await commitStock(holds);
+    committed = true;
+  }
+  if (committed) {
+    // Clover keeps the master count, so the units sold online are taken off there too (queued, so a Clover outage loses nothing).
+    await enqueuePushes(holds.filter((h) => !h.variantId).map((h) => ({ product: h.product, delta: -h.quantity })), `order:${prev.number}`)
+      .then(() => flushPushes())
+      .catch((err) => console.error("Could not queue the Clover stock update:", err));
   }
   await checkStockLevels(holds.map((h) => h.product)).catch((err) => console.error("Stock check failed:", err));
   if (prev.cart) await Cart.deleteOne({ _id: prev.cart });

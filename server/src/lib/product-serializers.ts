@@ -67,6 +67,7 @@ export function adminProduct(p: Lean) {
     slug: p.slug,
     code: p.code ?? null,
     stockAlertLevel: p.stockAlertLevel ?? "ok",
+    clover: p.clover?.itemId ? { itemId: p.clover.itemId, linkedAt: p.clover.linkedAt ? p.clover.linkedAt.toISOString() : null, linkedBy: p.clover.linkedBy ?? null } : null,
     name: p.name,
     description: p.description ?? {},
     category: String(p.category),

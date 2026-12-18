@@ -12,6 +12,8 @@ export interface IProduct {
   slug: string;
   code?: string;
   stockAlertLevel: "ok" | "low" | "out";
+  /** The matching item in the shop's Clover inventory. While set, Clover's count is the truth for this product's stock. */
+  clover?: { itemId: string; linkedAt: Date; linkedBy: "code" | "name" | "manual" };
   name: { en: string; es?: string };
   description?: { en?: string; es?: string };
   category: Types.ObjectId;
@@ -48,6 +50,7 @@ const schema = new Schema<IProduct>(
     slug: { type: String, required: true, unique: true, lowercase: true, match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/ },
     code: { type: String, trim: true, maxlength: 40, index: true },
     stockAlertLevel: { type: String, enum: ["ok", "low", "out"], default: "ok" },
+    clover: { _id: false, itemId: { type: String, trim: true }, linkedAt: Date, linkedBy: { type: String, enum: ["code", "name", "manual"] } },
     name: { en: { type: String, required: true, trim: true, maxlength: 200 }, es: { type: String, trim: true, maxlength: 200 } },
     description: { en: { type: String, maxlength: 5000 }, es: { type: String, maxlength: 5000 } },
     category: { type: Schema.Types.ObjectId, ref: "Category", required: true, index: true },
@@ -89,5 +92,7 @@ const schema = new Schema<IProduct>(
 schema.index({ "name.en": "text", "name.es": "text", "description.en": "text", "description.es": "text" });
 schema.index({ status: 1, category: 1, priceCents: 1 });
 schema.index({ badges: 1, status: 1 });
+// One Clover item can belong to only one product.
+schema.index({ "clover.itemId": 1 }, { unique: true, partialFilterExpression: { "clover.itemId": { $type: "string" } } });
 
 export const Product: Model<IProduct> = (models.Product as Model<IProduct>) || model<IProduct>("Product", schema);

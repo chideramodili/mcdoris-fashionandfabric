@@ -300,6 +300,34 @@ Generated from the backend's own validation rules, so these field lists match wh
 | `sortOrder` | integer (min -10000, max 10000) | no |  |
 | `active` | boolean | no |  |
 
+### `POST` /admin/clover/link
+*Who can call it:* Staff sign-in (role-checked)
+
+**Body** (`schema`) · strict
+
+| Field | Type / limits | Required | Default |
+|---|---|---|---|
+| `productId` | string | **yes** |  |
+| `itemId` | string (min 1 chars, max 60 chars) or null | **yes** |  |
+
+### `GET / PATCH` /admin/clover
+*Who can call it:* Staff sign-in (role-checked)
+
+**Body** (`patch`) · strict
+
+| Field | Type / limits | Required | Default |
+|---|---|---|---|
+| `enabled` | boolean | **yes** |  |
+
+### `POST` /admin/clover/sync
+*Who can call it:* Staff sign-in (role-checked)
+
+**Body** (`schema`) · strict
+
+| Field | Type / limits | Required | Default |
+|---|---|---|---|
+| `dryRun` | boolean | no | `false` |
+
 ### `PATCH / DELETE` /admin/content/:kind/:id
 *Who can call it:* Staff sign-in (role-checked)
 

@@ -1,4 +1,8 @@
-# McDoris Fashion & Fabrics — API Contract v0.19 (DRAFT)
+# McDoris Fashion & Fabrics — API Contract v0.21 (DRAFT)
+
+> v0.21 changes: Clover stock sync (section 9r, admin only; storefront unchanged).
+>
+> v0.20 changes: a typed TypeScript client for the frontend is in `docs/client-api/` (see its README). The API itself is unchanged.
 
 > v0.14 changes: **staff login can now take two steps** (section 9l). `POST /admin/auth/login` may answer `{twoFactorRequired:true, challenge}` instead of `{user}`: the admin login screen must handle both. Public site unchanged.
 
@@ -481,3 +485,19 @@ Each fabric colour/design is its own product (for example "MIKA White 110") insi
   Calling it twice is safe.
 - **Safety:** the server checks that the captured amount equals the order total, is in USD, and belongs to this order before marking it paid. A PayPal webhook (`/webhooks/paypal`) also confirms payments if the customer closes the page early.
 - **Refunds:** done in the PayPal dashboard (then record with `POST /admin/orders/:number/refund`). PayPal money goes to the client's PayPal account, not Clover.
+
+
+### 9r. Clover stock sync (v0.21, admin only)
+
+Clover is the master for stock. Linked products have their `stock` copied from Clover every few minutes, and online sales and returns are sent to Clover. Nothing changes for the shop front. All calls need staff sign-in; roles: owner and manager (connect/disconnect: owner only).
+
+- `GET /admin/clover`: status. `available:false` means the feature is off on this server: hide the screens. Fields: `connected`, `needsReconnect`, `enabled`, `lastSyncAt`, `lastError`, `lastSummary`, `linkedProducts`, `pendingUpdates`, `failedUpdates`. No keys or tokens are ever returned.
+- `POST /admin/clover/connect` (owner): returns `{ url }`. Send the browser there. Clover asks the shop owner to approve, then sends her to the server, which saves the connection and redirects the browser to `/admin/settings/clover?clover=connected` (or `?clover=error`). **Frontend: build that page** (it only needs to show the result and reload status).
+- `POST /admin/clover/disconnect` (owner): forgets the connection and turns the sync off.
+- `PATCH /admin/clover` `{ enabled }`: turn the sync on/off. Turning on needs a connection.
+- `POST /admin/clover/sync` `{ dryRun? }`: run now. With `dryRun: true` nothing is written: it returns what *would* link and which website stock counts *would be replaced* by Clover's. Show this as a "Preview" and ask for confirmation before the first real sync. Answer `{ summary }`.
+- `GET /admin/clover/unmatched`: `willLinkNextSync`, `products` (no Clover item), `items` (Clover items with no product), `ambiguous` (several possible matches), `notSynced` (products with sizes/colours, pre-order, or no stock counting; with a `reason`), `linked`.
+- `POST /admin/clover/link` `{ productId, itemId }` links by hand; `itemId: null` removes the link.
+- Matching is automatic: product `code` against Clover's code/SKU first, then the exact name (ignoring capitals and spacing). Unclear cases are never guessed; they appear under `ambiguous`/`products`/`items` for a person.
+- Product responses (admin) now include `clover: { itemId, linkedAt, linkedBy } | null`. While a product is linked and the sync is on, editing its `stock` returns `409 STOCK_MANAGED_BY_CLOVER`: show "Change the count in Clover". Other fields stay editable.
+- Errors: `409 NOT_CONNECTED`, `409 BUSY` (a sync is running), `502 CLOVER_UNAVAILABLE`, `404 NOT_AVAILABLE`.

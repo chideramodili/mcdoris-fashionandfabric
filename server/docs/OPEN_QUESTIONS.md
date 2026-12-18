@@ -24,7 +24,11 @@ Updated as we build. Answered items move to the bottom.
 16. **What Zelle is used for today:** only the shipping cost after she quotes it, or the whole order? Does she still want a Zelle option on the website now that live USPS prices are shown at checkout?
 17. **PayPal:** client wants PayPal on the website too. She needs a PayPal Business account (the money lands there, not in Clover); we need its client ID and secret when going live.
 
+18. **Clover items with sizes/colours (bras):** how are they set up in Clover (one item per size/colour, or an item with options)? Products with variants are not synced yet; each plain fabric/product is.
+19. **Clover app approval:** the site needs a private Clover app approved by the shop owner (one click on "Connect Clover"). Clover must also approve the production app, which can take days. Start early.
+
 ## For Buddha (not the client)
+- Create the Clover app (see docs/CLOVER_INVENTORY.md) and send the sandbox app ID, secret and a test API token.
 - Create the Clover sandbox account and send the test keys.
 - Create a PayPal developer account (developer.paypal.com) and send the sandbox client ID and secret.
 - Send the Figma design export.

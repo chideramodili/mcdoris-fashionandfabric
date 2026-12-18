@@ -8,6 +8,7 @@ import { adminProduct } from "@/lib/product-serializers";
 import { requireStaff } from "@/lib/session";
 import { audit } from "@/lib/audit";
 import { checkStockLevels } from "@/lib/stock-alerts";
+import { syncIsOn } from "@/lib/clover-inventory";
 import { Category } from "@/models/Category";
 import { Product } from "@/models/Product";
 
@@ -41,6 +42,11 @@ export const PATCH = route(async (req, ctx: Ctx) => {
   if (!existing) throw new ApiError(404, "NOT_FOUND", "Product not found.");
   if (body.category && !(await Category.exists({ _id: body.category }))) {
     throw new ApiError(422, "VALIDATION_ERROR", "Category not found.", { category: "Not found" });
+  }
+
+  // Clover holds the master count for linked products, so a hand-typed number here would be overwritten at the next sync.
+  if (existing.clover?.itemId && typeof body.stock === "number" && body.stock !== existing.stock && (await syncIsOn())) {
+    throw new ApiError(409, "STOCK_MANAGED_BY_CLOVER", "This product's stock is managed in Clover. Change the count in Clover and it will update here within a few minutes.", { stock: "Managed in Clover" });
   }
 
   // null from the client means "clear this field".

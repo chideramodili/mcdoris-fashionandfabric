@@ -3,6 +3,7 @@ import { connectDb } from "./db";
 import { ApiError } from "./errors";
 import { restockStock } from "./stock";
 import { checkStockLevels } from "./stock-alerts";
+import { enqueuePushes, flushPushes } from "./clover-inventory/push";
 import { Order } from "../models/Order";
 
 export type RestockItem = { product: string; variantId: string | null; quantity: number };
@@ -60,6 +61,9 @@ export async function restockOrder(orderId: Types.ObjectId | string, requested: 
     );
     if (done.modifiedCount === 1) {
       await restockStock(items);
+      await enqueuePushes(items.filter((i) => !i.variantId).map((i) => ({ product: i.product, delta: i.quantity })), `restock:${order._id}:${(order.restockVersion ?? 0) + 1}`)
+        .then(() => flushPushes())
+        .catch((e) => console.error("Could not queue the Clover stock update:", e));
       await checkStockLevels(items.map((i) => i.product), { notify: false }).catch((e) => console.error("Stock check failed:", e));
       return items;
     }

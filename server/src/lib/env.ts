@@ -18,6 +18,13 @@ const schema = z
     // Double-check each approved payment with Clover's API (amount and result) before confirming the order.
     CLOVER_VERIFY_PAYMENTS: z.enum(["true", "false"]).default("true"),
 
+    // Stock sync with Clover (Clover's counts are the master; the website copies them). "none" = off, "mock" = fake Clover for local testing (refused in production).
+    CLOVER_INVENTORY_PROVIDER: z.enum(["none", "mock", "clover"]).default("none"),
+    CLOVER_APP_ID: z.string().optional(), // from the Clover developer dashboard: the app the shop owner approves once ("Connect Clover")
+    CLOVER_APP_SECRET: z.string().optional(),
+    CLOVER_MOCK_ITEMS: z.string().optional(), // local testing with the mock only: a JSON list like [{"id":"i1","name":"Mikado White","code":"7385","quantity":12}]
+    CLOVER_REST_TOKEN: z.string().optional(), // sandbox shortcut only: a merchant test API token, used instead of the Connect button
+
     // PayPal (a second way to pay online next to Clover). "none" = off, "mock" = fake PayPal for local testing (refused in production).
     PAYPAL_PROVIDER: z.enum(["none", "mock", "paypal"]).default("none"),
     PAYPAL_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
@@ -65,6 +72,21 @@ const schema = z
     }
     if (env.NODE_ENV === "production" && env.PAYPAL_PROVIDER === "mock") {
       ctx.addIssue({ code: "custom", path: ["PAYPAL_PROVIDER"], message: "mock PayPal is not allowed in production" });
+    }
+    if (env.NODE_ENV === "production" && env.CLOVER_INVENTORY_PROVIDER === "mock") {
+      ctx.addIssue({ code: "custom", path: ["CLOVER_INVENTORY_PROVIDER"], message: "mock Clover inventory is not allowed in production" });
+    }
+    if (env.NODE_ENV === "production" && env.CLOVER_REST_TOKEN) {
+      ctx.addIssue({ code: "custom", path: ["CLOVER_REST_TOKEN"], message: "CLOVER_REST_TOKEN is a sandbox test token and is not allowed in production; use Connect Clover" });
+    }
+    if (env.CLOVER_INVENTORY_PROVIDER === "clover") {
+      if (env.CLOVER_REST_TOKEN) {
+        if (!env.CLOVER_MERCHANT_ID) ctx.addIssue({ code: "custom", path: ["CLOVER_MERCHANT_ID"], message: "CLOVER_MERCHANT_ID is required with CLOVER_REST_TOKEN" });
+      } else {
+        for (const key of ["CLOVER_APP_ID", "CLOVER_APP_SECRET"] as const) {
+          if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: `${key} is required when CLOVER_INVENTORY_PROVIDER=clover (or set CLOVER_REST_TOKEN for sandbox testing)` });
+        }
+      }
     }
     if (env.PAYPAL_PROVIDER === "paypal") {
       for (const key of ["PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET", "PAYPAL_WEBHOOK_ID"] as const) {

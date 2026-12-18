@@ -27,9 +27,13 @@ export const CAPABILITIES = {
   "messages.write": ["owner", "manager", "staff", "support"],
   "newsletter.read": ["owner", "manager"],
   "newsletter.write": ["owner", "manager"],
+  "translate.use": ["owner", "manager", "staff"],
   "dashboard.view": ["owner", "manager", "staff", "support"],
   "reports.view": ["owner", "manager"],
   "audit.view": ["owner", "manager"],
+  "clover.read": ["owner", "manager"],
+  "clover.write": ["owner", "manager"],
+  "clover.connect": ["owner"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

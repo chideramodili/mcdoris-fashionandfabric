@@ -47,7 +47,7 @@ Edit in the admin (Settings) or via `PATCH /api/v1/admin/settings`. Starting val
 are NOT real business decisions: tax is off and shipping prices are examples until the client confirms.
 
 ## Scheduled job
-Call `GET /api/v1/jobs/release-expired` every 10-15 minutes with `Authorization: Bearer <CRON_SECRET>` to release unpaid orders' stock.
+Call `GET /api/v1/jobs/clover-sync` every 5 minutes to keep stock in step with Clover (see `docs/CLOVER_INVENTORY.md`; it does nothing until the owner switches the sync on). Call `GET /api/v1/jobs/release-expired` every 10-15 minutes with `Authorization: Bearer <CRON_SECRET>` to release unpaid orders' stock.
 
 ## Not yet built
 WhatsApp/SMS, bookings, reviews, wishlist, coupons, loyalty,
@@ -61,6 +61,10 @@ Double-booking is prevented by unique 5-minute "lock" rows (collection `bookingl
 
 ## SMS, WhatsApp and cart reminders (step 10)
 See `docs/MESSAGING.md` for setup, the WhatsApp template wording to submit to Meta, and the hourly job `GET /api/v1/jobs/abandoned-carts`.
+
+## Blog and newsletter
+
+Blog posts are content of kind `post`. Newsletter sign-up uses double opt-in; staff write and send newsletters from the admin. Call `GET /api/v1/jobs/newsletter` every minute (same Bearer secret) so queued newsletters go out. See `docs/MESSAGING.md`.
 
 ## Testing everything (Postman)
 `docs/LOCAL_SETUP.md` explains how to run the backend locally and import `docs/postman/McDoris-backend.postman_collection.json` (87 requests with built-in checks, in 10 folders).
