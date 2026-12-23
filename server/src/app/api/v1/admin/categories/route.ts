@@ -28,7 +28,11 @@ export const POST = route(async (req) => {
   if (body.parent && !(await Category.exists({ _id: body.parent }))) {
     throw new ApiError(422, "VALIDATION_ERROR", "Parent category not found.", { parent: "Not found" });
   }
-  const slug = body.slug ?? slugify(body.name.en);
+  const baseSlug = body.slug ?? slugify(body.name.en);
+  let slug = baseSlug;
+  if (baseSlug && !body.slug) {
+    for (let n = 2; n < 50 && (await Category.exists({ slug })); n++) slug = `${baseSlug.slice(0, 76)}-${n}`;
+  }
   if (!slug) throw new ApiError(422, "VALIDATION_ERROR", "Could not make a web address from that name.", { slug: "Required" });
   try {
     const created = await Category.create({ ...dropNulls(body), slug });

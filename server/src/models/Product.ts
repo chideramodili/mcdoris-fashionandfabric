@@ -35,6 +35,8 @@ export interface IProduct {
   stockMode: (typeof STOCK_MODES)[number];
   leadTimeDays?: number;
   badges: (typeof BADGES)[number][];
+  brand?: string;
+  saleEndsAt?: Date;
   weightOunces?: number;
   dimensionsInches?: { length: number; width: number; height: number };
   seo?: { title?: { en?: string; es?: string }; description?: { en?: string; es?: string } };
@@ -79,6 +81,8 @@ const schema = new Schema<IProduct>(
     stockMode: { type: String, enum: STOCK_MODES, default: "ready_stock" },
     leadTimeDays: { type: Number, min: 0 },
     badges: [{ type: String, enum: BADGES }],
+    brand: { type: String, trim: true, maxlength: 80 },
+    saleEndsAt: Date,
     weightOunces: { type: Number, min: 0 },
     dimensionsInches: { length: Number, width: Number, height: Number },
     seo: { title: text, description: text },

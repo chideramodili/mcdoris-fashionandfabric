@@ -7,6 +7,12 @@ type Lean = Omit<IProduct, "variants"> & {
 
 const usd = (amount: number) => ({ amount, currency: "USD" as const });
 
+/** "Only N left" is shown only when stock is genuinely low; otherwise the exact number stays private. */
+function stockLeft(p: Lean): number | null {
+  if (!p.trackStock || p.stockMode !== "ready_stock" || (p.variants?.length ?? 0) > 0) return null;
+  return availabilityOf(p) === "low_stock" ? Math.max(0, Math.floor(availableQuantity(p))) : null;
+}
+
 /** Public shape from API_CONTRACT.md. Never exposes exact stock, weights or internal fields. */
 export function publicProduct(p: Lean, lang: Lang, category?: { id: string; slug: string; path: string[] } | null) {
   const price = effectivePrice(p);
@@ -34,6 +40,9 @@ export function publicProduct(p: Lean, lang: Lang, category?: { id: string; slug
       image: v.image ?? null,
     })),
     availability: availabilityOf(p),
+    stockLeft: stockLeft(p),
+    brand: p.brand ?? null,
+    saleEndsAt: p.saleEndsAt ? p.saleEndsAt.toISOString() : null,
     leadTimeDays: p.stockMode === "ready_stock" ? null : (p.leadTimeDays ?? null),
     badges: p.badges ?? [],
     rating: { average: p.ratingAverage, count: p.ratingCount },
@@ -42,12 +51,14 @@ export function publicProduct(p: Lean, lang: Lang, category?: { id: string; slug
 }
 
 /** Lighter shape for product grids. */
-export function productCard(p: Lean, lang: Lang) {
+/** `topCategory` is the main (top-level) category the product sits under; the products list fills it in. */
+export function productCard(p: Lean, lang: Lang, topCategory?: { slug: string; name: string } | null) {
   const price = effectivePrice(p);
   return {
     id: String(p._id),
     slug: p.slug,
     name: pick(p.name, lang),
+    category: topCategory ?? null,
     image: p.images?.[0]?.url ?? null,
     soldBy: p.soldBy,
     unitLabel: pick(p.unitLabel, lang) || null,
@@ -55,6 +66,9 @@ export function productCard(p: Lean, lang: Lang) {
     compareAtPrice: price.compareAtPriceCents ? usd(price.compareAtPriceCents) : null,
     discountPercent: price.discountPercent,
     availability: availabilityOf(p),
+    stockLeft: stockLeft(p),
+    brand: p.brand ?? null,
+    saleEndsAt: p.saleEndsAt ? p.saleEndsAt.toISOString() : null,
     badges: p.badges ?? [],
     rating: { average: p.ratingAverage, count: p.ratingCount },
   };
@@ -90,6 +104,8 @@ export function adminProduct(p: Lean) {
     stockMode: p.stockMode,
     leadTimeDays: p.leadTimeDays ?? null,
     badges: p.badges ?? [],
+    brand: p.brand ?? null,
+    saleEndsAt: p.saleEndsAt ? p.saleEndsAt.toISOString() : null,
     weightOunces: p.weightOunces ?? null,
     dimensionsInches: p.dimensionsInches ?? null,
     seo: p.seo ?? {},

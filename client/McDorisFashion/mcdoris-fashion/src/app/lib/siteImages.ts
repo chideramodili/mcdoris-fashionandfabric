@@ -1,4 +1,4 @@
-const API_URL = process.env.API_URL;
+import { api } from "./backend";
 
 export type SiteImages = {
   newsletterLeft?: string;
@@ -7,15 +7,24 @@ export type SiteImages = {
   signup?: string;
 };
 
-export async function getSiteImages(): Promise<SiteImages> {
-  if (!API_URL) return {};
+// Each site picture is a gallery item in its own group (so the admin can change it).
+export const SITE_IMAGE_GROUPS: Record<keyof SiteImages, string> = {
+  newsletterLeft: "siteimg-newsletter-left",
+  newsletterRight: "siteimg-newsletter-right",
+  login: "siteimg-login",
+  signup: "siteimg-signup",
+};
 
+export async function getSiteImages(): Promise<SiteImages> {
+  if (!process.env.API_URL) return {};
   try {
-    const response = await fetch(`${API_URL}/site-images`, {
-      next: { revalidate: 60 },
-    });
-    if (!response.ok) return {};
-    return response.json();
+    const res = await api<{ items: { image: string; group: string | null }[] }>("/content/gallery", { revalidate: 60 });
+    const out: SiteImages = {};
+    for (const [key, group] of Object.entries(SITE_IMAGE_GROUPS)) {
+      const hit = res.items.find((i) => i.group === group);
+      if (hit) out[key as keyof SiteImages] = hit.image;
+    }
+    return out;
   } catch {
     return {};
   }

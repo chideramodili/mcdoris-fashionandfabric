@@ -1,3 +1,4 @@
+import { requireStaffManagement } from "@/lib/staff-lock";
 import { z } from "zod";
 import { connectDb } from "@/lib/db";
 import { assertCsrf } from "@/lib/csrf";
@@ -40,6 +41,7 @@ const createSchema = z
   .strict();
 
 export const POST = route(async (req) => {
+  requireStaffManagement();
   assertCsrf(req);
   const actor = await requireStaff(req, { roles: rolesFor("staff.manage") });
   const body = await readJson(req, createSchema);

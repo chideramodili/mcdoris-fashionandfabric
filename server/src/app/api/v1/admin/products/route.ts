@@ -53,8 +53,13 @@ export const POST = route(async (req) => {
   if (!(await Category.exists({ _id: body.category }))) {
     throw new ApiError(422, "VALIDATION_ERROR", "Category not found.", { category: "Not found" });
   }
-  const slug = body.slug ?? slugify(body.name.en);
-  if (!slug) throw new ApiError(422, "VALIDATION_ERROR", "Could not make a web address from that name.", { slug: "Required" });
+  const baseSlug = body.slug ?? slugify(body.name.en);
+  if (!baseSlug) throw new ApiError(422, "VALIDATION_ERROR", "Could not make a web address from that name.", { slug: "Required" });
+  // When the web address was made from the name (not typed by staff), a second product with the same name gets "-2", "-3"...
+  let slug = baseSlug;
+  if (!body.slug) {
+    for (let n = 2; n < 50 && (await Product.exists({ slug })); n++) slug = `${baseSlug.slice(0, 76)}-${n}`;
+  }
 
   try {
     const doc = await Product.create({ ...dropNulls(body), slug });

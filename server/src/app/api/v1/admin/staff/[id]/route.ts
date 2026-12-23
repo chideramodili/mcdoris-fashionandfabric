@@ -1,3 +1,4 @@
+import { requireStaffManagement } from "@/lib/staff-lock";
 import { Types } from "mongoose";
 import { z } from "zod";
 import { connectDb } from "@/lib/db";
@@ -22,6 +23,7 @@ const patchSchema = z
   .strict();
 
 export const PATCH = route(async (req, ctx: { params: Promise<{ id: string }> }) => {
+  requireStaffManagement();
   assertCsrf(req);
   const actor = await requireStaff(req, { roles: rolesFor("staff.manage") });
   const { id } = await ctx.params;

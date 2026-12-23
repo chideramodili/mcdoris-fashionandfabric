@@ -1,3 +1,5 @@
+import { api } from "./backend";
+
 export type Appointment = {
   enabled: boolean;
   title: string;
@@ -18,14 +20,15 @@ const fakeAppointment: Appointment = {
 };
 
 export async function getAppointment(): Promise<Appointment | null> {
-  const api = process.env.API_URL;
-  if (!api) return fakeAppointment;
-
+  if (!process.env.API_URL) return fakeAppointment;
   try {
-    const res = await fetch(`${api}/appointment`, { next: { revalidate: 60 } });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data.enabled ? data : null;
+    const res = await api<{ items: { enabled: boolean; title: string; text: string | null; buttonLabel: string; whatsapp: string; message: string | null }[] }>(
+      "/content/appointment",
+      { revalidate: 60 },
+    );
+    const a = res.items[0];
+    if (!a || !a.enabled) return null;
+    return { enabled: true, title: a.title, text: a.text ?? "", buttonLabel: a.buttonLabel, whatsapp: a.whatsapp, message: a.message ?? "" };
   } catch {
     return null;
   }

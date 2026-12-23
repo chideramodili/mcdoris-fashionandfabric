@@ -62,14 +62,14 @@ export function effectivePrice(p: { priceCents: number; compareAtPriceCents?: nu
   return { priceCents: p.priceCents, compareAtPriceCents: null, discountPercent: null };
 }
 
-export type CatNode = { id: string; slug: string; name: string; image: string | null; children: CatNode[] };
+export type CatNode = { id: string; slug: string; name: string; image: string | null; showOnHome: boolean; children: CatNode[] };
 
-type CatRow = { _id: unknown; slug: string; name: Loc; image?: string | null; parent?: unknown; sortOrder?: number };
+type CatRow = { _id: unknown; slug: string; name: Loc; image?: string | null; parent?: unknown; sortOrder?: number; showOnHome?: boolean };
 
 export function buildTree(rows: CatRow[], lang: Lang): CatNode[] {
   const sorted = [...rows].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || pick(a.name, "en").localeCompare(pick(b.name, "en")));
   const nodes = new Map<string, CatNode>();
-  for (const r of sorted) nodes.set(String(r._id), { id: String(r._id), slug: r.slug, name: pick(r.name, lang), image: r.image ?? null, children: [] });
+  for (const r of sorted) nodes.set(String(r._id), { id: String(r._id), slug: r.slug, name: pick(r.name, lang), image: r.image ?? null, showOnHome: r.showOnHome ?? true, children: [] });
   const roots: CatNode[] = [];
   for (const r of sorted) {
     const node = nodes.get(String(r._id))!;

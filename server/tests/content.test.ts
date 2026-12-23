@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { adminContent, contentCreate, contentUpdate, kindSchemas, noHtml, publicContent, visibleFilter } from "../../src/lib/content";
-import { displayName, reviewCreate, reviewModerate, summarise } from "../../src/lib/reviews";
-import { contactMessage } from "../../src/lib/email/contact-template";
-import type { IContent } from "../../src/models/Content";
+import { adminContent, contentCreate, contentUpdate, kindSchemas, noHtml, publicContent, visibleFilter } from "../src/lib/content";
+import { displayName, reviewCreate, reviewModerate, summarise } from "../src/lib/reviews";
+import { contactMessage } from "../src/lib/email/contact-template";
+import type { IContent } from "../src/models/Content";
 
 const mk = (kind: IContent["kind"], data: Record<string, unknown>, key?: string): IContent => ({ _id: "507f1f77bcf86cd799439011" as never, kind, key, data, active: true, sortOrder: 0, createdAt: new Date(), updatedAt: new Date() });
 
@@ -94,5 +94,25 @@ describe("contact email", () => {
     const m = contactMessage({ name: "Shop", email: "", phones: [], whatsapp: "" }, { name: "Eve", email: "e@x.com", subject: "Hi\r\nBcc: x@y.com", message: "<script>alert(1)</script>" });
     expect(m.html).not.toContain("<script>");
     expect(m.subject).not.toMatch(/[\r\n]/);
+  });
+});
+
+describe("showcase content kinds (testimonial, deal, appointment)", () => {
+  it("testimonial needs name+quote, rating 0-5", () => {
+    expect(kindSchemas.testimonial.safeParse({ name: "Ada", quote: "Lovely work", rating: 5 }).success).toBe(true);
+    expect(kindSchemas.testimonial.safeParse({ name: "Ada", quote: "x", rating: 6 }).success).toBe(false);
+    expect(kindSchemas.testimonial.safeParse({ quote: "x" }).success).toBe(false);
+  });
+  it("deal keeps product slugs and public output carries endsAt", () => {
+    expect(kindSchemas.deal.safeParse({ title: "Weekend deal", productSlugs: ["a-b"] }).success).toBe(true);
+    const item = { ...mk("deal", { title: "Weekend deal", productSlugs: ["a-b"] }), endsAt: new Date("2027-01-01T00:00:00Z") } as IContent;
+    const out = publicContent(item, "en") as Record<string, unknown>;
+    expect(out.productSlugs).toEqual(["a-b"]);
+    expect(out.endsAt).toBeTruthy();
+  });
+  it("appointment needs a 8-15 digit whatsapp number", () => {
+    const ok = { enabled: true, title: "Book", buttonLabel: "Chat", whatsapp: "12409409615" };
+    expect(kindSchemas.appointment.safeParse(ok).success).toBe(true);
+    expect(kindSchemas.appointment.safeParse({ ...ok, whatsapp: "12" }).success).toBe(false);
   });
 });

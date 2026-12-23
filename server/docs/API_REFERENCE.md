@@ -280,6 +280,7 @@ Generated from the backend's own validation rules, so these field lists match wh
 | `image` | string (max 1000 chars) or null | no |  |
 | `sortOrder` | integer (min -10000, max 10000) | no |  |
 | `active` | boolean | no |  |
+| `showOnHome` | boolean | no |  |
 
 ### `GET / POST` /admin/categories
 *Who can call it:* Staff sign-in (role-checked)
@@ -299,6 +300,7 @@ Generated from the backend's own validation rules, so these field lists match wh
 | `image` | string (max 1000 chars) or null | no |  |
 | `sortOrder` | integer (min -10000, max 10000) | no |  |
 | `active` | boolean | no |  |
+| `showOnHome` | boolean | no |  |
 
 ### `POST` /admin/clover/link
 *Who can call it:* Staff sign-in (role-checked)
@@ -546,6 +548,8 @@ Generated from the backend's own validation rules, so these field lists match wh
 | `stockMode` | one of: `ready_stock`, `preorder`, `made_to_order` | no |  |
 | `leadTimeDays` | integer (min 0, max 365) or null | no |  |
 | `badges` | list of one of: `hot`, `bestseller`, `on_sale`, `new`, `deal_of_day`, `top_viewed` (max 6 items) | no |  |
+| `brand` | string (max 80 chars) or null | no |  |
+| `saleEndsAt` | string (pattern `^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$`, date-time) or null | no |  |
 | `weightOunces` | number (min 0, max 100000) or null | no |  |
 | `dimensionsInches` | object or null | no |  |
 | `dimensionsInches.length` | number (min 0, max 1000) | **yes** |  |
@@ -617,6 +621,8 @@ Generated from the backend's own validation rules, so these field lists match wh
 | `stockMode` | one of: `ready_stock`, `preorder`, `made_to_order` | no |  |
 | `leadTimeDays` | integer (min 0, max 365) or null | no |  |
 | `badges` | list of one of: `hot`, `bestseller`, `on_sale`, `new`, `deal_of_day`, `top_viewed` (max 6 items) | no |  |
+| `brand` | string (max 80 chars) or null | no |  |
+| `saleEndsAt` | string (pattern `^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$`, date-time) or null | no |  |
 | `weightOunces` | number (min 0, max 100000) or null | no |  |
 | `dimensionsInches` | object or null | no |  |
 | `dimensionsInches.length` | number (min 0, max 1000) | **yes** |  |

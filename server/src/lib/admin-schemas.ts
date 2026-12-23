@@ -26,6 +26,7 @@ export const categoryBase = z
     image: httpsUrl.nullable(),
     sortOrder: z.number().int().min(-10000).max(10000),
     active: z.boolean(),
+    showOnHome: z.boolean(),
   })
   .strict();
 
@@ -67,6 +68,8 @@ export const productBase = z
     stockMode: z.enum(STOCK_MODES),
     leadTimeDays: z.number().int().min(0).max(365).nullable(),
     badges: z.array(z.enum(BADGES)).max(BADGES.length),
+    brand: z.string().trim().max(80).nullable(),
+    saleEndsAt: z.iso.datetime({ offset: true }).nullable(), // when a sale ends (only shown as a countdown)
     weightOunces: z.number().min(0).max(100000).nullable(),
     dimensionsInches: z.object({ length: z.number().min(0).max(1000), width: z.number().min(0).max(1000), height: z.number().min(0).max(1000) }).strict().nullable(),
     seo: z.object({ title: loc(120).optional(), description: loc(300).optional() }).strict(),

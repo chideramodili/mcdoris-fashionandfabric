@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { QueryFilter, SortOrder } from "mongoose";
 import { connectDb } from "@/lib/db";
-import { descendantIds, parseLang, parsePaging } from "@/lib/catalogue";
+import { descendantIds, parseLang, parsePaging, pick } from "@/lib/catalogue";
 import { ApiError, json, route } from "@/lib/errors";
 import { productCard } from "@/lib/product-serializers";
 import { BADGES, Product, type IProduct } from "@/models/Product";
@@ -72,5 +72,18 @@ export const GET = route(async (req) => {
     Product.find(filter, projection).sort(sort).skip(skip).limit(limit).lean(),
     Product.countDocuments(filter),
   ]);
-  return json({ items: items.map((p) => productCard(p, lang)), page, limit, total });
+  // Each card says which main category it belongs to (e.g. "Fabrics" for a product in Fabrics > Ankara).
+  const allCats = await Category.find({}).select("_id slug name parent").lean();
+  const byId = new Map(allCats.map((c) => [String(c._id), c]));
+  const topOf = (id: unknown) => {
+    let cur = byId.get(String(id));
+    const seen = new Set<string>();
+    while (cur?.parent && !seen.has(String(cur._id))) {
+      seen.add(String(cur._id));
+      cur = byId.get(String(cur.parent)) ?? cur;
+      if (!cur.parent) break;
+    }
+    return cur ? { slug: cur.slug, name: pick(cur.name, lang) } : null;
+  };
+  return json({ items: items.map((p) => productCard(p, lang, topOf(p.category))), page, limit, total });
 });

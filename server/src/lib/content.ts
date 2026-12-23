@@ -52,6 +52,39 @@ export const kindSchemas = {
     })
     .strict()
     .refine((j) => j.applyEmail || j.applyUrl, { message: "Say how to apply: an email or a link", path: ["applyEmail"] }),
+  // Customer quotes for the home page (plain text, English).
+  testimonial: z
+    .object({
+      name: safe(80).min(1, "Required"),
+      role: safe(80).optional(),
+      quote: safe(1000).min(1, "Required"),
+      rating: z.number().min(0).max(5).multipleOf(0.5),
+      photo: httpsUrl.nullable().optional(),
+    })
+    .strict(),
+  // The "Deal of the month" block. Keep one active. The end date is the content item's own `endsAt`; the block disappears by itself after it.
+  deal: z
+    .object({
+      title: safe(150).min(1, "Required"),
+      text: safe(300).optional(),
+      label: safe(60).optional(),
+      discount: safe(40).optional(),
+      buttonLabel: safe(40).optional(),
+      buttonLink: link.optional(),
+      productSlugs: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80)).max(12),
+    })
+    .strict(),
+  // The "Book an appointment on WhatsApp" block. Keep one item.
+  appointment: z
+    .object({
+      enabled: z.boolean(),
+      title: safe(120).min(1, "Required"),
+      text: safe(300).optional(),
+      buttonLabel: safe(40).min(1, "Required"),
+      whatsapp: z.string().trim().regex(/^\d{8,15}$/, "Digits only, with the country code"),
+      message: safe(300).optional(),
+    })
+    .strict(),
 } as const satisfies Record<ContentKind, z.ZodType>;
 
 const date = z.iso.datetime({ offset: true }).nullable();
@@ -96,6 +129,12 @@ export function publicContent(c: IContent, lang: Lang) {
       return { id, image: d.image, caption: p(d.caption, lang), group: d.group ?? null };
     case "job":
       return { id, title: p(d.title, lang), description: p(d.description, lang), location: d.location ?? null, applyEmail: d.applyEmail ?? null, applyUrl: d.applyUrl ?? null, closesAt: d.closesAt ?? null };
+    case "testimonial":
+      return { id, name: d.name, role: d.role ?? null, quote: d.quote, rating: d.rating, photo: d.photo ?? null };
+    case "deal":
+      return { id, title: d.title, text: d.text ?? null, label: d.label ?? null, discount: d.discount ?? null, buttonLabel: d.buttonLabel ?? null, buttonLink: d.buttonLink ?? null, productSlugs: d.productSlugs ?? [], endsAt: c.endsAt ? c.endsAt.toISOString() : null };
+    case "appointment":
+      return { id, enabled: d.enabled, title: d.title, text: d.text ?? null, buttonLabel: d.buttonLabel, whatsapp: d.whatsapp, message: d.message ?? null };
   }
 }
 

@@ -9,6 +9,7 @@ export interface ICategory {
   image?: string;
   sortOrder: number;
   active: boolean;
+  showOnHome: boolean;
 }
 
 const schema = new Schema<ICategory>(
@@ -20,6 +21,7 @@ const schema = new Schema<ICategory>(
     image: String,
     sortOrder: { type: Number, default: 0 },
     active: { type: Boolean, default: true },
+    showOnHome: { type: Boolean, default: true },
   },
   { timestamps: true },
 );

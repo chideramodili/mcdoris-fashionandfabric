@@ -8,7 +8,11 @@ const schema = z
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 
     // Payments. "mock" is for local testing only and is refused in production.
-    PAYMENT_PROVIDER: z.enum(["mock", "clover"]).default("mock"),
+    PAYMENT_PROVIDER: z.enum(["none", "mock", "clover"]).default("mock"), // "none" = no payment system at all (the showcase launch)
+    // Online shop (cart, checkout, orders). "off" = the site only shows products and services; every cart/checkout/payment request is refused.
+    ONLINE_ORDERING: z.enum(["on", "off"]).default("off"),
+    // Adding/editing other staff accounts. "off" (default) = the site has one admin (the owner created by seed:owner) and these routes are refused.
+    STAFF_MANAGEMENT: z.enum(["on", "off"]).default("off"),
     CLOVER_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
     CLOVER_MERCHANT_ID: z.string().optional(),
     CLOVER_API_TOKEN: z.string().optional(), // private Ecommerce API token (Hosted Checkout)
@@ -65,6 +69,8 @@ const schema = z
 
     // Secret for the scheduled clean-up job (Vercel Cron sends it as a Bearer token).
     CRON_SECRET: z.string().min(16).optional(),
+    // Shared secret the website (frontend) sends with each forwarded request so the API can trust the visitor address it passes along.
+    PROXY_SECRET: z.string().min(24).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && env.PAYMENT_PROVIDER === "mock") {
@@ -119,6 +125,9 @@ const schema = z
       for (const key of ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN"] as const) {
         if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: `${key} is required when MESSAGING_PROVIDER=twilio` });
       }
+    }
+    if (env.ONLINE_ORDERING === "on" && env.PAYMENT_PROVIDER === "none" && env.PAYPAL_PROVIDER === "none") {
+      ctx.addIssue({ code: "custom", path: ["ONLINE_ORDERING"], message: "ONLINE_ORDERING=on needs a payment system (PAYMENT_PROVIDER or PAYPAL_PROVIDER)" });
     }
     if (env.PAYMENT_PROVIDER === "clover") {
       for (const key of ["CLOVER_MERCHANT_ID", "CLOVER_API_TOKEN", "CLOVER_WEBHOOK_SECRET"] as const) {

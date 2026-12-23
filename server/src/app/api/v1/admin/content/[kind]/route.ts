@@ -12,7 +12,7 @@ type Ctx = { params: Promise<{ kind: string }> };
 
 const kindOr404 = async (ctx: Ctx) => {
   const { kind } = await ctx.params;
-  if (!isKind(kind)) throw new ApiError(404, "NOT_FOUND", "Unknown content type. Use page, post, faq, banner, gallery or job.");
+  if (!isKind(kind)) throw new ApiError(404, "NOT_FOUND", "Unknown content type. Use page, post, faq, banner, gallery, job, testimonial, deal or appointment.");
   return kind;
 };
 

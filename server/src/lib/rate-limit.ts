@@ -1,11 +1,26 @@
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { RateLimit } from "../models/RateLimit";
 import { connectDb } from "./db";
+import { getEnv } from "./env";
 import { ApiError } from "./errors";
 
-/** Best-effort client IP. Behind Vercel/most proxies, x-forwarded-for is set by the platform. */
+function sameSecret(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+/**
+ * Best-effort client IP. Behind Vercel/most proxies, x-forwarded-for is set by the platform.
+ * When the website (a separate app) forwards requests to this API, it adds the visitor's address in x-mcd-client-ip together
+ * with the shared PROXY_SECRET; we only believe that address when the secret matches, otherwise every visitor would look the same.
+ */
 export function clientIp(req: NextRequest): string {
+  const secret = getEnv().PROXY_SECRET;
+  const given = req.headers.get("x-mcd-proxy-secret");
+  const forwarded = req.headers.get("x-mcd-client-ip")?.trim();
+  if (secret && given && forwarded && sameSecret(given, secret) && /^[0-9a-fA-F:.]{3,45}$/.test(forwarded)) return forwarded;
   const real = req.headers.get("x-real-ip");
   if (real) return real.trim();
   const fwd = req.headers.get("x-forwarded-for");

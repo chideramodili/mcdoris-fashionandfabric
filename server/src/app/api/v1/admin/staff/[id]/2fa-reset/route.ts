@@ -1,3 +1,4 @@
+import { requireStaffManagement } from "@/lib/staff-lock";
 import { Types } from "mongoose";
 import { assertCsrf } from "@/lib/csrf";
 import { connectDb } from "@/lib/db";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 /** Owner only: a staff member lost their phone and recovery codes. Switches their two-step sign-in off and signs them out everywhere; they can set it up again after signing in. */
 export const POST = route(async (req, ctx: { params: Promise<{ id: string }> }) => {
+  requireStaffManagement();
   assertCsrf(req);
   const actor = await requireStaff(req, { roles: rolesFor("staff.manage") });
   const { id } = await ctx.params;
