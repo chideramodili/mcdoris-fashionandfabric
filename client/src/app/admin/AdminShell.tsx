@@ -17,6 +17,7 @@ const links = [
   { href: "/admin/discounts", label: "Discount codes" },
   { href: "/admin/orders", label: "Orders" },
     { href: "/admin/appointment", label: "Appointments" },
+    { href: "/admin/order-settings", label: "Order On WhatsApp" },
 ];
 
 export default function AdminShell({
