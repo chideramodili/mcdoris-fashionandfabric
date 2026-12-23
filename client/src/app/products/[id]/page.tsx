@@ -12,7 +12,7 @@ import AddToCart from "../../components/AddToCart";
 import ShareButton from "../../components/ShareButton";
 import ProductCard from "../../components/ProductCard";
 import Features from "../../components/Features";
-
+import OrderOnWhatsApp from "@/app/components/OrderOnWhatsApp";
 // The browser tab title and the text Google shows.
 export async function generateMetadata({
   params,
@@ -70,7 +70,7 @@ export default async function ProductPage({
             </div>
           )}
 
-          <AddToCart product={product} />
+          <OrderOnWhatsApp/>
 
           <div className="mt-8 border-t border-line pt-5">
             <ShareButton title={product.name} />
