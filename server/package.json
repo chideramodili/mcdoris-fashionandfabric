@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "seed:owner": "tsx scripts/seed-owner.ts",
+    "seed:owner": "tsx --env-file=.env scripts/seed-owner.ts",
     "seed:services": "tsx --env-file=.env scripts/seed-services.ts"
   },
   "keywords": [],
