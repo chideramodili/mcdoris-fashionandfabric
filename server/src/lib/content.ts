@@ -81,10 +81,12 @@ export const kindSchemas = {
       title: safe(120).min(1, "Required"),
       text: safe(300).optional(),
       buttonLabel: safe(40).min(1, "Required"),
-      whatsapp: z.string().trim().regex(/^\d{8,15}$/, "Digits only, with the country code"),
+      // May be empty only while the block is switched off.
+      whatsapp: z.string().trim().regex(/^(\d{8,15})?$/, "Digits only, with the country code"),
       message: safe(300).optional(),
     })
-    .strict(),
+    .strict()
+    .refine((d) => !d.enabled || d.whatsapp.length > 0, { path: ["whatsapp"], message: "Required while the block is on" }),
 } as const satisfies Record<ContentKind, z.ZodType>;
 
 const date = z.iso.datetime({ offset: true }).nullable();

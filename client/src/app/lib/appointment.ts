@@ -24,7 +24,7 @@ export async function getAppointment(): Promise<Appointment | null> {
   try {
     const res = await api<{ items: { enabled: boolean; title: string; text: string | null; buttonLabel: string; whatsapp: string; message: string | null }[] }>(
       "/content/appointment",
-      { revalidate: 60 },
+      { revalidate: 5 },
     );
     const a = res.items[0];
     if (!a || !a.enabled) return null;

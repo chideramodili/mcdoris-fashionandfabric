@@ -116,3 +116,11 @@ describe("showcase content kinds (testimonial, deal, appointment)", () => {
     expect(kindSchemas.appointment.safeParse({ ...ok, whatsapp: "12" }).success).toBe(false);
   });
 });
+
+describe("appointment number rules", () => {
+  const base = { title: "Book", buttonLabel: "Chat" };
+  it("allows an empty number only when switched off", () => {
+    expect(kindSchemas.appointment.safeParse({ ...base, enabled: false, whatsapp: "" }).success).toBe(true);
+    expect(kindSchemas.appointment.safeParse({ ...base, enabled: true, whatsapp: "" }).success).toBe(false);
+  });
+});
