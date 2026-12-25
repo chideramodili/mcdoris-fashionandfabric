@@ -124,3 +124,13 @@ describe("appointment number rules", () => {
     expect(kindSchemas.appointment.safeParse({ ...base, enabled: true, whatsapp: "" }).success).toBe(false);
   });
 });
+
+describe("order_whatsapp kind", () => {
+  it("needs a digits-only number and a message", () => {
+    const ok = { whatsapp: "2347075947462", message: "Hello, I'd like to order: {product}\n{link}" };
+    expect(kindSchemas.order_whatsapp.safeParse(ok).success).toBe(true);
+    expect(kindSchemas.order_whatsapp.safeParse({ ...ok, whatsapp: "+234 70" }).success).toBe(false);
+    expect(kindSchemas.order_whatsapp.safeParse({ ...ok, message: "" }).success).toBe(false);
+    expect(kindSchemas.order_whatsapp.safeParse({ ...ok, message: "<b>hi</b>" }).success).toBe(false);
+  });
+});

@@ -1,6 +1,6 @@
 import { Schema, model, models, type Model, type Types } from "mongoose";
 
-export const CONTENT_KINDS = ["page", "post", "faq", "banner", "gallery", "job", "testimonial", "deal", "appointment"] as const;
+export const CONTENT_KINDS = ["page", "post", "faq", "banner", "gallery", "job", "testimonial", "deal", "appointment", "order_whatsapp"] as const;
 export type ContentKind = (typeof CONTENT_KINDS)[number];
 
 /** One collection for everything staff edit on the site: pages, FAQs, banners, gallery photos, hiring adverts. `data` is validated per kind. */

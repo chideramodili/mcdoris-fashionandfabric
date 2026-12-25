@@ -87,6 +87,13 @@ export const kindSchemas = {
     })
     .strict()
     .refine((d) => !d.enabled || d.whatsapp.length > 0, { path: ["whatsapp"], message: "Required while the block is on" }),
+  // The "Order on WhatsApp" button on product pages: the number and the ready-written message ({product} and {link} are filled in). Keep one item.
+  order_whatsapp: z
+    .object({
+      whatsapp: z.string().trim().regex(/^\d{8,15}$/, "Digits only, with the country code"),
+      message: safe(500).min(1, "Required"),
+    })
+    .strict(),
 } as const satisfies Record<ContentKind, z.ZodType>;
 
 const date = z.iso.datetime({ offset: true }).nullable();
@@ -135,6 +142,8 @@ export function publicContent(c: IContent, lang: Lang) {
       return { id, name: d.name, role: d.role ?? null, quote: d.quote, rating: d.rating, photo: d.photo ?? null };
     case "deal":
       return { id, title: d.title, text: d.text ?? null, label: d.label ?? null, discount: d.discount ?? null, buttonLabel: d.buttonLabel ?? null, buttonLink: d.buttonLink ?? null, productSlugs: d.productSlugs ?? [], endsAt: c.endsAt ? c.endsAt.toISOString() : null };
+    case "order_whatsapp":
+      return { id, whatsapp: d.whatsapp, message: d.message };
     case "appointment":
       return { id, enabled: d.enabled, title: d.title, text: d.text ?? null, buttonLabel: d.buttonLabel, whatsapp: d.whatsapp, message: d.message ?? null };
   }
