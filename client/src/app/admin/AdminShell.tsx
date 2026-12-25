@@ -16,8 +16,9 @@ const links = [
   { href: "/admin/site-images", label: "Site images" },
   { href: "/admin/discounts", label: "Discount codes" },
   { href: "/admin/orders", label: "Orders" },
-    { href: "/admin/appointment", label: "Appointments" },
-    { href: "/admin/order-settings", label: "Order On WhatsApp" },
+  { href: "/admin/appointment", label: "Appointments" },
+  { href: "/admin/order-settings", label: "Order On WhatsApp" },
+  { href: "/admin/pages", label: "Pages Text"}
 ];
 
 export default function AdminShell({
