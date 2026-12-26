@@ -31,7 +31,10 @@ export const DEFAULT_CONTENT: PageContent = {
   },
 };
 
-const API = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL;
+import { api, ApiError } from "./backend";
+
+// The backend is used whenever either address is set (pages run on the server, the admin screen in the browser).
+const CONNECTED = Boolean(process.env.API_URL || process.env.NEXT_PUBLIC_API_URL);
 
 function obj(v: unknown): Record<string, unknown> {
   return v && typeof v === "object" ? (v as Record<string, unknown>) : {};
@@ -86,12 +89,39 @@ export function writePreview(content: PageContent) {
 }
 
 // ---- Reading and saving ----
+type BackendPage = { page: { title: string | null; body: string | null } };
+type BackendFaq = { items: { id: string; question: string | null; answer: string | null }[] };
+
+async function readPage(slug: string): Promise<{ title: string; body: string } | null> {
+  try {
+    const res = await api<BackendPage>(`/pages/${slug}`, { revalidate: 10 });
+    return { title: res.page.title ?? "", body: res.page.body ?? "" };
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
 export async function getPageContent(): Promise<PageContent> {
   try {
-    if (API) {
-      const res = await fetch(`${API}/pages`, { cache: "no-store" });
-      if (!res.ok) return DEFAULT_CONTENT;
-      return mergeContent(await res.json());
+    if (CONNECTED) {
+      const [about, returns, faqPage, faqList] = await Promise.all([
+        readPage("about"),
+        readPage("returns"),
+        readPage("faq"),
+        api<BackendFaq>("/content/faq", { revalidate: 10 }),
+      ]);
+      // Anything not saved yet keeps the sample text.
+      const items = faqPage
+        ? faqList.items.map((i) => ({ question: i.question ?? "", answer: i.answer ?? "" }))
+        : faqList.items.length
+          ? faqList.items.map((i) => ({ question: i.question ?? "", answer: i.answer ?? "" }))
+          : DEFAULT_CONTENT.faq.items;
+      return mergeContent({
+        about: about ?? undefined,
+        returns: returns ?? undefined,
+        faq: { title: faqPage?.title || DEFAULT_CONTENT.faq.title, items },
+      });
     }
 
     // No backend: the server reads the preview store directly
@@ -106,24 +136,48 @@ export async function getPageContent(): Promise<PageContent> {
   }
 }
 
+type AdminItem = { id: string; key: string | null; sortOrder: number };
+
+async function savePage(slug: string, title: string, body: string | null) {
+  const data = { title: { en: title.trim() }, ...(body !== null && body.trim() ? { body: { en: body.trim() } } : {}) };
+  const list = await api<{ items: AdminItem[] }>("/admin/content/page");
+  const existing = list.items.find((i) => i.key === slug);
+  if (existing) await api(`/admin/content/page/${existing.id}`, { method: "PATCH", body: { data, active: true } });
+  else await api("/admin/content/page", { method: "POST", body: { key: slug, data, active: true } });
+}
+
 export async function savePageContent(content: PageContent): Promise<void> {
-  const url = API ? `${API}/admin/pages` : "/api/page-content";
+  if (!CONNECTED) {
+    const res = await fetch("/api/page-content", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(content),
+    });
+    if (!res.ok) throw new Error("Could not save. Please try again.");
+    return;
+  }
 
-  const res = await fetch(url, {
-    method: "PUT",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(content),
-  });
+  try {
+    await savePage("about", content.about.title, content.about.body);
+    await savePage("returns", content.returns.title, content.returns.body);
+    await savePage("faq", content.faq.title, null);
 
-  if (!res.ok) {
-    let message = "Could not save. Please try again.";
-    try {
-      const data = await res.json();
-      if (data.message) message = data.message;
-    } catch {
-      // ignore
+    // Questions: update the ones that exist, add new ones, remove extras, keep the order.
+    const existing = (await api<{ items: AdminItem[] }>("/admin/content/faq")).items;
+    const wanted = content.faq.items;
+    for (let i = 0; i < wanted.length; i++) {
+      const data = { question: { en: wanted[i].question.trim() }, answer: { en: wanted[i].answer.trim() } };
+      if (existing[i]) await api(`/admin/content/faq/${existing[i].id}`, { method: "PATCH", body: { data, sortOrder: i + 1, active: true } });
+      else await api("/admin/content/faq", { method: "POST", body: { data, sortOrder: i + 1, active: true } });
     }
-    throw new Error(message);
+    for (let i = wanted.length; i < existing.length; i++) await api(`/admin/content/faq/${existing[i].id}`, { method: "DELETE" });
+  } catch (err) {
+    if (err instanceof ApiError) {
+      const first = Object.entries(err.fields)[0];
+      if (err.status === 422 && first) throw new Error(`${first[1]} (${first[0]})`);
+      if (err.status === 401 || err.status === 403) throw new Error("Your admin session has ended. Sign in again.");
+      throw new Error(err.message);
+    }
+    throw new Error("Could not save. Please try again.");
   }
 }
